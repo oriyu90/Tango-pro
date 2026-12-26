@@ -6,7 +6,7 @@
 - `webApp`: Kotlin/Wasm + Compose Multiplatform UI、Room 3 repository、PWA資産
 - `sqliteWasmWorker`: AndroidX SQLite Web driverと`@sqlite.org/sqlite-wasm`を接続するWorker
 - Web DB: `tango-pro.db`をSQLite WasmのOPFS VFSへ保存
-- 公開URL: `https://studio-rizi.pages.dev/projects/tango-pro/web/`
+- 公開URL: `https://yukiorita.pages.dev/projects/tango-pro/web/`
 
 AndroidのRoom 2 schema、applicationId、既存migrationは変更しない。macOS版はSwift/SwiftUIのままとし、3版の移行契約はCSVと学習記録ZIP format version 1である。
 
@@ -41,12 +41,12 @@ bash scripts/run_web_tests.sh
 
 ```bash
 bash scripts/stage_web_for_pages.sh \
-  /absolute/path/to/studio-rizi/website/projects/tango-pro/web
+  /absolute/path/to/yukiorita/website/projects/tango-pro/web
 ```
 
 stage scriptはproduction bundleをbuildし、source mapを除外して同期し、全公開assetからcontent-derived build IDを作る。`build-info.json`へsource commit、build ID、base path、precache対象を記録し、同じIDをService Workerへ埋め込む。source treeがdirtyなら`sourceCommit`へ`-dirty`を付ける。公開commit確定後に再stageし、dirty表示のないbuildを公開する。
 
-`studio-rizi/website/_headers`では `/projects/tango-pro/web/*` だけに次を指定する。
+`yukiorita/website/_headers`では `/projects/tango-pro/web/*` だけに次を指定する。
 
 ```text
 Cross-Origin-Opener-Policy: same-origin
@@ -69,9 +69,9 @@ npm run count-files
 公開後はread-onlyで次を確認する。
 
 ```bash
-curl -I https://studio-rizi.pages.dev/projects/tango-pro/web/
-curl -I https://studio-rizi.pages.dev/projects/tango-pro/web/sw.js
-curl -s https://studio-rizi.pages.dev/projects/tango-pro/web/build-info.json
+curl -I https://yukiorita.pages.dev/projects/tango-pro/web/
+curl -I https://yukiorita.pages.dev/projects/tango-pro/web/sw.js
+curl -s https://yukiorita.pages.dev/projects/tango-pro/web/build-info.json
 ```
 
 実際のWasm名は`build-info.json`から取得し、HTTP 200、`Content-Type: application/wasm`、COOP / COEP、ブラウザの`window.crossOriginIsolated === true`を確認する。

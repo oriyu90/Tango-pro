@@ -8,7 +8,7 @@
 
 Tango pro v2.1.0 is implemented as a Kotlin/Jetpack Compose Android app and a
 Swift/SwiftUI macOS app. A browser version is required at
-`https://studio-rizi.pages.dev/projects/tango-pro/web/` while preserving the
+`https://yukiorita.pages.dev/projects/tango-pro/web/` while preserving the
 Android behavior, CSV contract, and study-archive contract.
 
 Room 3.0.1 and AndroidX SQLite 2.7.0 support JavaScript and WasmJS through
@@ -33,7 +33,7 @@ must not be put at risk by an all-at-once migration.
   and format validation rules.
 - Keep the macOS Swift/SwiftUI implementation native. It remains compatible
   through the design documents and committed cross-platform fixtures.
-- Publish a generated static bundle through the existing `oriyu90/studio-rizi`
+- Publish a generated static bundle through the existing `oriyu90/yukiorita`
   Cloudflare Pages project; do not create another Pages project.
 
 ## Consequences

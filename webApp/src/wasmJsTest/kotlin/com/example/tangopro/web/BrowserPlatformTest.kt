@@ -16,11 +16,11 @@ class BrowserPlatformTest {
     const calls = [];
     window.open = (...args) => { calls.push(args); return null; };
     try {
-        action('https://studio-rizi.pages.dev/');
-        action('https://studio-rizi.pages.dev/projects/tango-pro/');
+        action('https://yukiorita.pages.dev/');
+        action('https://yukiorita.pages.dev/projects/tango-pro/');
         return calls.length === 2 &&
-            calls[0][0] === 'https://studio-rizi.pages.dev/' &&
-            calls[1][0] === 'https://studio-rizi.pages.dev/projects/tango-pro/' &&
+            calls[0][0] === 'https://yukiorita.pages.dev/' &&
+            calls[1][0] === 'https://yukiorita.pages.dev/projects/tango-pro/' &&
             calls.every(call => call[1] === '_blank' && call[2] === 'noopener,noreferrer');
     } finally {
         window.open = originalOpen;

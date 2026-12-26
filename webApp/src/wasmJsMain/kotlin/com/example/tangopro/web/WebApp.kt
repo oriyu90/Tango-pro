@@ -377,14 +377,14 @@ private fun ExternalWebsiteFooter() {
     // Stay in the dashboard's scroll flow; never cover the study controls.
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         OutlinedButton(
-            onClick = { openExternalWebsite("https://studio-rizi.pages.dev/") },
+            onClick = { openExternalWebsite("https://yukiorita.pages.dev/") },
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp),
             colors = neutralOutlinedButtonColors(),
         ) {
             Text("開発者サイトを開く", textAlign = TextAlign.Center)
         }
         OutlinedButton(
-            onClick = { openExternalWebsite("https://studio-rizi.pages.dev/projects/tango-pro/") },
+            onClick = { openExternalWebsite("https://yukiorita.pages.dev/projects/tango-pro/") },
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp),
             colors = neutralOutlinedButtonColors(),
         ) {
