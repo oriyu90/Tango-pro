@@ -178,6 +178,20 @@
     return entries;
   };
 
+  const readFileBuffer = file => typeof file.arrayBuffer === "function"
+    ? file.arrayBuffer()
+    : new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
+  const readFileText = file => typeof file.text === "function"
+    ? file.text()
+    : readFileBuffer(file).then(buffer => new TextDecoder("utf-8").decode(buffer));
+
+  let sharedAudioContext = null;
+
   window.tangoProBridge = {
     acquireDatabaseLock(callback) {
       if (!navigator.locks?.request) {
@@ -222,23 +236,29 @@
       const input = document.createElement("input");
       input.type = "file";
       input.accept = accept;
+      input.style.display = "none";
       input.onchange = async () => {
         const file = input.files?.[0];
+        input.remove();
         if (!file) return;
-        callback(file.name, await file.text());
+        callback(file.name, await readFileText(file));
       };
+      document.body.appendChild(input);
       input.click();
     },
     pickStudyArchive(callback) {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = ".zip,application/zip";
+      input.style.display = "none";
       input.onchange = async () => {
         const file = input.files?.[0];
+        input.remove();
         if (!file) return;
-        try { callback(JSON.stringify(await parseZip(await file.arrayBuffer())), ""); }
+        try { callback(JSON.stringify(await parseZip(await readFileBuffer(file))), ""); }
         catch (error) { callback("", String(error?.message || error)); }
       };
+      document.body.appendChild(input);
       input.click();
     },
     createStudyArchive(filename, entriesJson) {
@@ -281,7 +301,11 @@
     playTone(correct, volume) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext || volume <= 0) return;
-      const context = new AudioContext();
+      if (!sharedAudioContext || sharedAudioContext.state === "closed") {
+        sharedAudioContext = new AudioContext();
+      }
+      const context = sharedAudioContext;
+      if (context.state === "suspended") context.resume().catch(() => {});
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = "sine";
@@ -291,10 +315,16 @@
       oscillator.connect(gain).connect(context.destination);
       oscillator.start();
       oscillator.stop(context.currentTime + (correct ? 0.12 : 0.22));
-      oscillator.onended = () => context.close();
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     },
-    getSetting(key) { return localStorage.getItem(`tango-pro.${key}`); },
-    setSetting(key, value) { localStorage.setItem(`tango-pro.${key}`, value); },
+    getSetting(key) {
+      try { return localStorage.getItem(`tango-pro.${key}`); }
+      catch { return null; }
+    },
+    setSetting(key, value) {
+      try { localStorage.setItem(`tango-pro.${key}`, value); }
+      catch { /* settings simply do not persist in this context */ }
+    },
     removeLoading() { document.getElementById("loading")?.remove(); }
   };
 

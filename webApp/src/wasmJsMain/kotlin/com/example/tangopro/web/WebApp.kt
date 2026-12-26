@@ -1,6 +1,7 @@
 package com.example.tangopro.web
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,13 +46,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,45 +84,76 @@ import com.example.tangopro.web.generated.resources.Res
 import com.example.tangopro.web.generated.resources.tango_pro_unicode
 import org.jetbrains.compose.resources.Font
 
+// Modern, quiet palette: warm neutral surfaces, ink primary actions, and a
+// single green accent reserved for progress / correct answers. Every
+// foreground/background pair below is chosen for readable contrast in both
+// themes (the previous scheme paired black text with saturated containers).
 private val TangoLight = lightColorScheme(
-    primary = Color(0xFF6750A4),
-    onPrimary = Color.Black,
-    primaryContainer = Color(0xFFE9DDFF),
-    onPrimaryContainer = Color.Black,
-    secondary = Color(0xFF386A20),
-    onSecondary = Color.Black,
-    secondaryContainer = Color(0xFFD9F7D8),
-    onSecondaryContainer = Color.Black,
-    background = Color(0xFFF9F7FC),
-    onBackground = Color.Black,
-    surface = Color(0xFFFFFBFF),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFE7E0EC),
-    onSurfaceVariant = Color.Black,
-    error = Color(0xFFBA1A1A),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color.Black,
+    primary = Color(0xFF1B1B18),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE9E9E2),
+    onPrimaryContainer = Color(0xFF1B1B18),
+    secondary = Color(0xFF1E7A46),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDFF0E3),
+    onSecondaryContainer = Color(0xFF123D23),
+    tertiary = Color(0xFF9A6A00),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFF6E8C8),
+    onTertiaryContainer = Color(0xFF4A3400),
+    background = Color(0xFFF7F7F4),
+    onBackground = Color(0xFF1B1B18),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1B1B18),
+    surfaceVariant = Color(0xFFEEEEe8),
+    onSurfaceVariant = Color(0xFF5C5C55),
+    outline = Color(0xFFC9C9C0),
+    outlineVariant = Color(0xFFE1E1D8),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF5F1410),
 )
 
 private val TangoDark = darkColorScheme(
-    primary = Color(0xFFD0BCFF),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF4F378B),
-    onPrimaryContainer = Color.White,
-    secondary = Color(0xFFA5D58C),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF143A1D),
-    onSecondaryContainer = Color.White,
-    background = Color(0xFF121116),
-    onBackground = Color.White,
-    surface = Color(0xFF1A191E),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF49454F),
-    onSurfaceVariant = Color.White,
-    error = Color(0xFFFFB4AB),
-    errorContainer = Color(0xFF4A1717),
-    onErrorContainer = Color.White,
+    primary = Color(0xFFF2F2EC),
+    onPrimary = Color(0xFF1B1B18),
+    primaryContainer = Color(0xFF2C2C28),
+    onPrimaryContainer = Color(0xFFF2F2EC),
+    secondary = Color(0xFF7FCB9B),
+    onSecondary = Color(0xFF0E2E1B),
+    secondaryContainer = Color(0xFF1C3A28),
+    onSecondaryContainer = Color(0xFFDFF0E3),
+    tertiary = Color(0xFFE3C878),
+    onTertiary = Color(0xFF3A2C00),
+    tertiaryContainer = Color(0xFF3D3418),
+    onTertiaryContainer = Color(0xFFF6E8C8),
+    background = Color(0xFF131311),
+    onBackground = Color(0xFFF2F2EC),
+    surface = Color(0xFF1D1D1A),
+    onSurface = Color(0xFFF2F2EC),
+    surfaceVariant = Color(0xFF2A2A26),
+    onSurfaceVariant = Color(0xFFB8B8AE),
+    outline = Color(0xFF4A4A44),
+    outlineVariant = Color(0xFF33332E),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF4A1D1A),
+    onErrorContainer = Color(0xFFF9DEDC),
 )
+
+private val TangoShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
+// Shared layout constants so every screen uses the same rhythm.
+private val ContentMaxWidth = 760.dp
+private val StudyMaxWidth = 720.dp
+private val StudyWideMaxWidth = 1020.dp
 
 @Composable
 private fun neutralOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
@@ -136,10 +168,12 @@ private fun neutralTextButtonColors() = ButtonDefaults.textButtonColors(
 )
 
 @Composable
-private fun neutralFilterChipColors() = FilterChipDefaults.filterChipColors(
-    labelColor = MaterialTheme.colorScheme.onSurface,
-    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+private fun chipColors() = FilterChipDefaults.filterChipColors(
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
     disabledLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledSelectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
 )
 
 @Composable
@@ -173,11 +207,15 @@ fun TangoWebApp(state: WebAppState) {
 @Composable
 fun DatabaseLockedScreen() {
     TangoTheme {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp), Alignment.Center) {
-            Card(Modifier.widthIn(max = 560.dp)) {
-                Column(Modifier.padding(28.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-                    Text("Tango pro は別のタブで開いています", fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text("学習記録を安全に保存するため、同時に開けるタブは1つです。既存のタブへ戻るか、そのタブを閉じてから再読み込みしてください。", textAlign = TextAlign.Center)
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp), Alignment.Center) {
+            OutlinedCard(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+                Column(Modifier.padding(24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+                    Text("Tango pro は別のタブで開いています", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(
+                        "学習記録を安全に保存するため、同時に開けるタブは1つです。既存のタブへ戻るか、そのタブを閉じてから再読み込みしてください。",
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -193,7 +231,7 @@ private fun TangoTheme(
     // symbols used by arbitrary UTF-8 CSV vocabulary.
     val fontFamily = FontFamily(Font(Res.font.tango_pro_unicode))
     val colors = if (darkTheme) TangoDark else TangoLight
-    MaterialTheme(colorScheme = colors) {
+    MaterialTheme(colorScheme = colors, shapes = TangoShapes) {
         val base = MaterialTheme.typography
         val typography = base.copy(
             displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
@@ -227,7 +265,7 @@ private fun TangoTheme(
             labelMediumEmphasized = base.labelMediumEmphasized.copy(fontFamily = fontFamily),
             labelSmallEmphasized = base.labelSmallEmphasized.copy(fontFamily = fontFamily),
         )
-        MaterialTheme(colorScheme = colors, typography = typography, content = content)
+        MaterialTheme(colorScheme = colors, typography = typography, shapes = TangoShapes, content = content)
     }
 }
 
@@ -237,9 +275,9 @@ private fun BusyOverlay(label: String) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
         contentAlignment = Alignment.Center,
     ) {
-        Card {
-            Row(Modifier.padding(22.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(28.dp))
+        Card(shape = MaterialTheme.shapes.large) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                 Text(label, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -249,54 +287,115 @@ private fun BusyOverlay(label: String) {
 @Composable
 private fun Dashboard(state: WebAppState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 900.dp) {
-            Row(Modifier.fillMaxSize()) {
-                GroupRail(state, Modifier.width(310.dp).fillMaxHeight())
+        when {
+            maxWidth >= 1024.dp -> Row(Modifier.fillMaxSize()) {
+                GroupRail(state, Modifier.width(300.dp).fillMaxHeight())
                 DashboardContent(state, Modifier.weight(1f))
             }
-        } else {
-            var showGroups by remember { mutableStateOf(false) }
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    Arrangement.SpaceBetween,
-                    Alignment.CenterVertically,
-                ) {
-                    Text("Tango pro", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                    OutlinedButton(onClick = { showGroups = !showGroups }, colors = neutralOutlinedButtonColors()) { Text(if (showGroups) "閉じる" else "単語帳") }
+            maxWidth >= 700.dp -> Row(Modifier.fillMaxSize()) {
+                GroupRail(state, Modifier.width(264.dp).fillMaxHeight())
+                DashboardContent(state, Modifier.weight(1f))
+            }
+            else -> {
+                var showGroups by remember { mutableStateOf(false) }
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        Arrangement.SpaceBetween,
+                        Alignment.CenterVertically,
+                    ) {
+                        Text("Tango pro", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        OutlinedButton(
+                            onClick = { showGroups = !showGroups },
+                            colors = neutralOutlinedButtonColors(),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) { Text(if (showGroups) "閉じる" else "単語帳") }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (showGroups) {
+                        GroupRail(state, Modifier.fillMaxWidth().weight(1f), showTitle = false) { showGroups = false }
+                    } else {
+                        DashboardContent(state, Modifier.fillMaxWidth().weight(1f))
+                    }
                 }
-                if (showGroups) GroupRail(state, Modifier.fillMaxSize())
-                else DashboardContent(state, Modifier.fillMaxSize())
             }
         }
     }
 }
 
 @Composable
-private fun GroupRail(state: WebAppState, modifier: Modifier = Modifier) {
-    Column(modifier.background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
+private fun GroupRail(
+    state: WebAppState,
+    modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
+    onGroupSelected: () -> Unit = {},
+) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Column {
-                Text("Tango pro", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-                Text("端末内で学ぶ単語帳", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showTitle) {
+                Column {
+                    Text("Tango pro", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("端末内で学ぶ単語帳", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Text("単語帳", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = state::importCsv, colors = neutralTextButtonColors()) { Text("＋ CSV") }
         }
-        Spacer(Modifier.height(10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(12.dp))
+        // weight(1f) bounds the list so it scrolls inside the rail instead of
+        // pushing the header off-screen or disabling scroll on short windows.
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(bottom = 4.dp),
+        ) {
             items(state.groups, key = { it.id }) { group ->
                 val selected = group.id == state.selectedGroup?.id
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { state.selectGroup(group) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    ),
+                val shape = MaterialTheme.shapes.medium
+                Box(
+                    Modifier.fillMaxWidth()
+                        .clip(shape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else Color.Transparent
+                        )
+                        .border(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.outline
+                            else MaterialTheme.colorScheme.outlineVariant,
+                            shape,
+                        )
+                        .clickable {
+                            state.selectGroup(group)
+                            onGroupSelected()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Text(StudyLanguage.fromCode(group.language).shortName, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Text(
+                            StudyLanguage.fromCode(group.language).shortName,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Column(Modifier.weight(1f)) {
-                            Text(group.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                            Text(StudyRound.label(state.rounds[group.id] ?: 1), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                group.name,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                StudyRound.label(state.rounds[group.id] ?: 1),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -311,7 +410,7 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     if (group == null) {
         Box(modifier.padding(24.dp), Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("単語帳がありません", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("単語帳がありません", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = state::importCsv) { Text("CSVから単語帳を追加") }
             }
         }
@@ -324,42 +423,61 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     var showCombine by remember { mutableStateOf(false) }
     var showStudyOptions by remember(group.id) { mutableStateOf(!state.simpleMode) }
     LaunchedEffect(state.simpleMode) { if (state.simpleMode) showStudyOptions = false }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(18.dp), Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(group.name, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-                Text("${state.words.size}語・${StudyRound.label(state.currentRound)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Center the column and cap its width so wide PC windows do not stretch
+    // cards edge-to-edge (the old layout left content biased to one side).
+    Box(modifier, Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(group.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${state.words.size}語・${StudyRound.label(state.currentRound)}",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = { showGroupEdit = true }, colors = neutralTextButtonColors()) { Text("編集") }
+                TextButton(onClick = { showSettings = true }, colors = neutralTextButtonColors()) { Text("設定") }
             }
-            TextButton(onClick = { showGroupEdit = true }, colors = neutralTextButtonColors()) { Text("編集") }
-            TextButton(onClick = { showSettings = true }, colors = neutralTextButtonColors()) { Text("設定") }
-        }
-        if (state.simpleMode) {
-            SimpleProgressCard(state)
-            OutlinedButton(onClick = { showStudyOptions = !showStudyOptions }, modifier = Modifier.fillMaxWidth(), colors = neutralOutlinedButtonColors()) {
-                Text(if (showStudyOptions) "出題設定を閉じる" else "出題設定を開く")
+            if (state.simpleMode) {
+                SimpleProgressCard(state)
+                OutlinedButton(
+                    onClick = { showStudyOptions = !showStudyOptions },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(if (showStudyOptions) "出題設定を閉じる" else "出題設定を開く") }
+                if (showStudyOptions) StudyOptions(state)
+            } else {
+                ProgressCard(state)
+                StudyOptions(state)
             }
-            if (showStudyOptions) StudyOptions(state)
-        } else {
-            ProgressCard(state)
-            StudyOptions(state)
+            Button(
+                onClick = state::startStudy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                enabled = state.words.isNotEmpty(),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text("学習を始める", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            ActionGrid(
+                actions = listOf(
+                    "単語一覧・編集" to state::showWords,
+                    "単語帳を連結" to { showCombine = true },
+                    "CSV保存" to { state.exportCsv(false) },
+                    "共有" to { state.exportCsv(true) },
+                    "学習記録ZIP保存" to state::exportStudyArchive,
+                    "学習記録ZIP読込" to state::importStudyArchive,
+                    "進捗リセット" to { showReset = true },
+                ),
+                destructiveLabel = "単語帳を削除",
+                onDestructive = { showDelete = true },
+            )
+            StorageCard(state)
+            ExternalWebsiteFooter()
         }
-        Button(
-            onClick = state::startStudy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-            enabled = state.words.isNotEmpty(),
-        ) { Text("学習を始める", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = state::showWords, colors = neutralOutlinedButtonColors()) { Text("単語一覧・編集") }
-            OutlinedButton(onClick = { showCombine = true }, colors = neutralOutlinedButtonColors()) { Text("単語帳を連結") }
-            OutlinedButton(onClick = { state.exportCsv(false) }, colors = neutralOutlinedButtonColors()) { Text("CSV保存") }
-            OutlinedButton(onClick = { state.exportCsv(true) }, colors = neutralOutlinedButtonColors()) { Text("共有") }
-            OutlinedButton(onClick = state::exportStudyArchive, colors = neutralOutlinedButtonColors()) { Text("学習記録ZIP保存") }
-            OutlinedButton(onClick = state::importStudyArchive, colors = neutralOutlinedButtonColors()) { Text("学習記録ZIP読込") }
-            OutlinedButton(onClick = { showReset = true }, colors = neutralOutlinedButtonColors()) { Text("進捗リセット") }
-            OutlinedButton(onClick = { showDelete = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("単語帳を削除") }
-        }
-        StorageCard(state)
-        ExternalWebsiteFooter()
     }
     if (showSettings) SettingsDialog(state) { showSettings = false }
     if (showGroupEdit) GroupEditDialog(state, group) { showGroupEdit = false }
@@ -373,41 +491,78 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
 }
 
 @Composable
+private fun ActionGrid(
+    actions: List<Pair<String, () -> Unit>>,
+    destructiveLabel: String,
+    onDestructive: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 560.dp) 3 else 2
+        val all = actions + (destructiveLabel to onDestructive)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            all.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (label, action) ->
+                        val destructive = label == destructiveLabel
+                        OutlinedButton(
+                            onClick = action,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            colors = if (destructive) {
+                                ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            } else {
+                                neutralOutlinedButtonColors()
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        ) {
+                            Text(label, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ExternalWebsiteFooter() {
     // Stay in the dashboard's scroll flow; never cover the study controls.
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        OutlinedButton(
-            onClick = { openExternalWebsite("https://yukiorita.pages.dev/") },
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp),
-            colors = neutralOutlinedButtonColors(),
-        ) {
-            Text("開発者サイトを開く", textAlign = TextAlign.Center)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                onClick = { openExternalWebsite("https://yukiorita.pages.dev/") },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                colors = neutralTextButtonColors(),
+            ) { Text("開発者サイトを開く", fontSize = 13.sp, textAlign = TextAlign.Center) }
+            TextButton(
+                onClick = { openExternalWebsite("https://yukiorita.pages.dev/projects/tango-pro/") },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                colors = neutralTextButtonColors(),
+            ) { Text("Tango pro ホームページを開く", fontSize = 13.sp, textAlign = TextAlign.Center) }
         }
-        OutlinedButton(
-            onClick = { openExternalWebsite("https://yukiorita.pages.dev/projects/tango-pro/") },
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp),
-            colors = neutralOutlinedButtonColors(),
-        ) {
-            Text("Tango pro ホームページを開く", textAlign = TextAlign.Center)
-        }
-        Text("新しいタブで開きます", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("新しいタブで開きます", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun ProgressCard(state: WebAppState) {
     val total = state.words.size.coerceAtLeast(1)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text("学習状況", fontWeight = FontWeight.ExtraBold)
-                Text("${state.learned * 100 / total}%", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("学習状況", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("${state.learned * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             }
-            LinearProgressIndicator(progress = { state.learned.toFloat() / total }, Modifier.fillMaxWidth().height(10.dp))
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-                Stat("学習済", state.learned, Color(0xFF2E7D32))
-                Stat("うろ覚え", state.vague, Color(0xFFE09200))
-                Stat("復習", state.review, MaterialTheme.colorScheme.error)
+            LinearProgressIndicator(
+                progress = { state.learned.toFloat() / total },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                color = MaterialTheme.colorScheme.secondary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Stat("学習済", state.learned, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                Stat("うろ覚え", state.vague, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                Stat("復習", state.review, MaterialTheme.colorScheme.error, Modifier.weight(1f))
             }
         }
     }
@@ -417,40 +572,50 @@ private fun ProgressCard(state: WebAppState) {
 private fun SimpleProgressCard(state: WebAppState) {
     val total = state.words.size.coerceAtLeast(1)
     val studied = state.words.count { it.studyCount > 0 }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text("学習進捗", fontWeight = FontWeight.ExtraBold)
-                Text("${studied * 100 / total}%", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("学習進捗", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("${studied * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             }
-            LinearProgressIndicator(progress = { studied.toFloat() / total }, Modifier.fillMaxWidth().height(12.dp))
+            LinearProgressIndicator(
+                progress = { studied.toFloat() / total },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                color = MaterialTheme.colorScheme.secondary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
             Text("$studied / ${state.words.size}語を学習", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun Stat(label: String, count: Int, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(count.toString(), fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = 11.sp)
+private fun Stat(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(count.toString(), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = color)
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
+private fun SectionLabel(text: String) {
+    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 private fun StudyOptions(state: WebAppState) {
-    Card {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp)) {
-            Text("出題設定", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-            Text("回答方法", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(state.multipleChoice, { state.setMultipleChoice(true) }, { Text("4択") }, colors = neutralFilterChipColors())
-                FilterChip(!state.multipleChoice, { state.setMultipleChoice(false) }, { Text("タイピング") }, colors = neutralFilterChipColors())
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Text("出題設定", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            SectionLabel("回答方法")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(state.multipleChoice, { state.setMultipleChoice(true) }, { Text("4択") }, colors = chipColors())
+                FilterChip(!state.multipleChoice, { state.setMultipleChoice(false) }, { Text("タイピング") }, colors = chipColors())
             }
-            Text("出題方向", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(state.directionForward, { state.setDirection(true) }, { Text("対象言語 → 日本語") }, enabled = state.multipleChoice, colors = neutralFilterChipColors())
-                FilterChip(!state.directionForward, { state.setDirection(false) }, { Text("日本語 → 対象言語") }, colors = neutralFilterChipColors())
+            SectionLabel("出題方向")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(state.directionForward, { state.setDirection(true) }, { Text("対象言語 → 日本語") }, enabled = state.multipleChoice, colors = chipColors())
+                FilterChip(!state.directionForward, { state.setDirection(false) }, { Text("日本語 → 対象言語") }, colors = chipColors())
             }
             DropdownSelector(
                 label = "出題条件",
@@ -459,10 +624,10 @@ private fun StudyOptions(state: WebAppState) {
                 onSelect = state::setFilter,
             )
             DropdownSelector("タグ", state.selectedTag, state.tags.map { it to it }, state::setTag)
-            Text("問題数", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("問題数")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 20, 50, 100_000).forEach { count ->
-                    FilterChip(state.quizCount == count, { state.setQuizCount(count) }, { Text(if (count == 100_000) "すべて" else "$count") }, colors = neutralFilterChipColors())
+                    FilterChip(state.quizCount == count, { state.setQuizCount(count) }, { Text(if (count == 100_000) "すべて" else "$count") }, colors = chipColors())
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -471,7 +636,7 @@ private fun StudyOptions(state: WebAppState) {
                     onCheckedChange = state::setUseRange,
                     modifier = Modifier.semantics { contentDescription = "出題範囲を指定" },
                 )
-                Text("出題範囲を指定")
+                Text("出題範囲を指定", fontSize = 14.sp)
             }
             if (state.useRange) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -486,14 +651,17 @@ private fun StudyOptions(state: WebAppState) {
 @Composable
 private fun DropdownSelector(label: String, selected: String, options: List<Pair<String, String>>, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel(label)
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label: $selected" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = "$label: $selected" },
                 colors = neutralOutlinedButtonColors(),
-            ) { Text(selected, Modifier.weight(1f)); Text("▼") }
+            ) {
+                Text(selected, Modifier.weight(1f), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("▼", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             DropdownMenu(expanded, { expanded = false }, modifier = Modifier.widthIn(min = 240.dp)) {
                 options.forEach { (id, text) -> DropdownMenuItem({ Text(text) }, { onSelect(id); expanded = false }) }
             }
@@ -503,8 +671,8 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
 
 @Composable
 private fun StorageCard(state: WebAppState) {
-    OutlinedCard {
-        Column(Modifier.padding(14.dp), Arrangement.spacedBy(4.dp)) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), Arrangement.spacedBy(3.dp)) {
             Text("保存先: この端末のブラウザ (SQLite / OPFS)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(
                 when (state.persistentStorage) {
@@ -526,16 +694,16 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text("閉じる") } },
         title = { Text("表示・音声設定") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 SettingSwitch("ダークテーマ", state.darkTheme, state::setDarkTheme)
                 SettingSwitch("シンプルモード", state.simpleMode, state::setSimpleMode)
                 SettingSwitch("問題画面を均等配置", state.evenStudyLayout, state::setEvenStudyLayout)
                 SettingSwitch("問題を読み上げる", state.ttsEnabled, state::setTtsEnabled)
-                Text("問題文字サイズ ${(state.textScale * 100).toInt()}%")
+                Text("問題文字サイズ ${(state.textScale * 100).toInt()}%", fontSize = 14.sp)
                 Slider(state.textScale, state::setTextScale, Modifier.semantics { contentDescription = "問題文字サイズ" }, valueRange = 0.8f..1.4f, steps = 2)
-                Text("読み上げ音量 ${(state.ttsVolume * 100).toInt()}%")
+                Text("読み上げ音量 ${(state.ttsVolume * 100).toInt()}%", fontSize = 14.sp)
                 Slider(state.ttsVolume.toFloat(), { state.setTtsVolume(it.toDouble()) }, Modifier.semantics { contentDescription = "読み上げ音量" })
-                Text("効果音量 ${(state.soundVolume * 100).toInt()}%")
+                Text("効果音量 ${(state.soundVolume * 100).toInt()}%", fontSize = 14.sp)
                 Slider(state.soundVolume.toFloat(), { state.setSoundVolume(it.toDouble()) }, Modifier.semantics { contentDescription = "効果音量" })
             }
         },
@@ -555,7 +723,7 @@ private fun CsvImportDialog(state: WebAppState, pending: PendingCsvImport) {
         title = { Text("CSV単語帳を追加") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(200) }, Modifier.semantics { contentDescription = "単語帳名" }, label = { Text("単語帳名") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(200) }, Modifier.fillMaxWidth().semantics { contentDescription = "単語帳名" }, label = { Text("単語帳名") }, singleLine = true)
                 DropdownSelector("読み上げ言語", StudyLanguage.fromCode(language).displayName, StudyLanguage.supported.map { it.code to it.displayName }) { language = it }
             }
         },
@@ -575,8 +743,8 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
         dismissButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text("キャンセル") } },
         title = { Text("単語帳を連結") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Text("連結する単語帳を2冊以上選択してください。", fontSize = 12.sp)
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+                Text("連結する単語帳を2冊以上選択してください。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.groups.forEach { group ->
                     Row(Modifier.fillMaxWidth().clickable {
                         selected = if (group.id in selected) selected - group.id else selected + group.id
@@ -586,10 +754,10 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
                             onCheckedChange = { checked -> selected = if (checked) selected + group.id else selected - group.id },
                             modifier = Modifier.semantics { contentDescription = "${group.name}を選択" },
                         )
-                        Text(group.name, Modifier.weight(1f))
+                        Text(group.name, Modifier.weight(1f), fontSize = 14.sp)
                     }
                 }
-                OutlinedTextField(name, { name = it.take(200) }, Modifier.semantics { contentDescription = "新しい単語帳名" }, label = { Text("新しい単語帳名") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(200) }, Modifier.fillMaxWidth().semantics { contentDescription = "新しい単語帳名" }, label = { Text("新しい単語帳名") }, singleLine = true)
                 DropdownSelector("読み上げ言語", StudyLanguage.fromCode(language).displayName, StudyLanguage.supported.map { it.code to it.displayName }) { language = it }
             }
         },
@@ -599,7 +767,7 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(label)
+        Text(label, fontSize = 14.sp)
         Switch(
             checked = checked,
             onCheckedChange = onChange,
@@ -622,7 +790,7 @@ private fun GroupEditDialog(state: WebAppState, group: StudyGroupRecord, dismiss
         title = { Text("単語帳を編集") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(200) }, Modifier.semantics { contentDescription = "単語帳名" }, label = { Text("単語帳名") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(200) }, Modifier.fillMaxWidth().semantics { contentDescription = "単語帳名" }, label = { Text("単語帳名") }, singleLine = true)
                 DropdownSelector("読み上げ言語", StudyLanguage.fromCode(language).displayName, StudyLanguage.supported.map { it.code to it.displayName }) { language = it }
             }
         },
@@ -643,24 +811,48 @@ private fun ConfirmDialog(title: String, message: String, confirm: () -> Unit, d
 @Composable
 private fun WordEditor(state: WebAppState) {
     var editing by remember { mutableStateOf<WordRecord?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            OutlinedButton(onClick = state::showDashboard, colors = neutralOutlinedButtonColors()) { Text("← 戻る") }
-            Column(Modifier.weight(1f)) {
-                Text(state.selectedGroup?.name.orEmpty(), fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${state.words.size}語", fontSize = 12.sp)
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 860.dp).fillMaxWidth().fillMaxHeight()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                Arrangement.spacedBy(10.dp),
+                Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = state::showDashboard, colors = neutralOutlinedButtonColors()) { Text("← 戻る") }
+                Column(Modifier.weight(1f)) {
+                    Text(state.selectedGroup?.name.orEmpty(), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${state.words.size}語", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = { state.exportCsv(false) }, colors = neutralOutlinedButtonColors()) { Text("CSV保存") }
             }
-            OutlinedButton(onClick = { state.exportCsv(false) }, colors = neutralOutlinedButtonColors()) { Text("CSV保存") }
-        }
-        HorizontalDivider()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            items(state.words, key = { it.id }) { word ->
-                OutlinedCard(Modifier.fillMaxWidth().clickable { editing = word }) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        Text(word.term, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        Text(word.meaning, Modifier.weight(1f))
-                        if (word.tag.isNotBlank()) Text(word.tag, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Text("編集", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(state.words, key = { it.id }) { word ->
+                    OutlinedCard(Modifier.fillMaxWidth().clickable { editing = word }) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                            Arrangement.spacedBy(12.dp),
+                            Alignment.CenterVertically,
+                        ) {
+                            Text(word.term, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(word.meaning, Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (word.tag.isNotBlank()) {
+                                Text(
+                                    word.tag,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text("編集", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -682,10 +874,10 @@ private fun WordEditDialog(word: WordRecord, dismiss: () -> Unit, save: (WordRec
         title = { Text("単語を編集") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(term, { term = it }, Modifier.semantics { contentDescription = "対象言語" }, label = { Text("対象言語") })
-                OutlinedTextField(meaning, { meaning = it }, Modifier.semantics { contentDescription = "日本語" }, label = { Text("日本語") })
-                OutlinedTextField(tag, { tag = it }, Modifier.semantics { contentDescription = "タグ" }, label = { Text("タグ") })
-                OutlinedTextField(pronunciation, { pronunciation = it }, Modifier.semantics { contentDescription = "発音" }, label = { Text("発音") })
+                OutlinedTextField(term, { term = it }, Modifier.fillMaxWidth().semantics { contentDescription = "対象言語" }, label = { Text("対象言語") })
+                OutlinedTextField(meaning, { meaning = it }, Modifier.fillMaxWidth().semantics { contentDescription = "日本語" }, label = { Text("日本語") })
+                OutlinedTextField(tag, { tag = it }, Modifier.fillMaxWidth().semantics { contentDescription = "タグ" }, label = { Text("タグ") })
+                OutlinedTextField(pronunciation, { pronunciation = it }, Modifier.fillMaxWidth().semantics { contentDescription = "発音" }, label = { Text("発音") })
             }
         },
     )
@@ -697,79 +889,67 @@ private fun StudyScreen(state: WebAppState) {
     var typed by remember(state.currentIndex) { mutableStateOf("") }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
-        val tightPhone = phone && maxHeight < 700.dp
-        val edgePadding = when {
-            tightPhone -> 8.dp
-            phone -> 10.dp
-            else -> 16.dp
-        }
-        val sectionSpacing = when {
-            tightPhone -> 6.dp
-            phone -> 8.dp
-            else -> 12.dp
-        }
-        Column(Modifier.fillMaxSize().padding(edgePadding), Arrangement.spacedBy(sectionSpacing)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold)
-                Text("正解 ${state.score}", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                TextButton(onClick = state::stopStudy, colors = neutralTextButtonColors()) { Text("中断", color = MaterialTheme.colorScheme.error) }
-            }
-            LinearProgressIndicator({ (state.currentIndex + 1f) / state.questions.size }, Modifier.fillMaxWidth())
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val wide = maxWidth >= 760.dp && maxWidth > maxHeight
+        val wide = maxWidth >= 900.dp && maxWidth > maxHeight
+        val edgePadding = if (phone) 14.dp else 20.dp
+        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = if (wide) StudyWideMaxWidth else StudyMaxWidth)
+                    .fillMaxWidth().fillMaxHeight()
+                    .padding(horizontal = edgePadding, vertical = 12.dp),
+                Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("正解 ${state.score}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary)
+                    TextButton(onClick = state::stopStudy, colors = neutralTextButtonColors()) {
+                        Text("中断", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { (state.currentIndex + 1f) / state.questions.size },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
                 if (wide) {
-                    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp)) {
-                        QuestionCard(state, question.questionText, question.word.tag, modifier = Modifier.weight(1f).fillMaxHeight())
-                        AnswerArea(
+                    Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+                        QuestionCard(
                             state,
-                            typed,
-                            { typed = it },
-                            compactWide = true,
-                            compactPhone = false,
-                            showNextButton = true,
-                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            question.questionText,
+                            question.word.tag,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            AnswerArea(state, typed, { typed = it }, twoColumns = true)
+                            if (state.checked) NextQuestionButton(state)
+                        }
                     }
                 } else {
-                    val questionHeight = when {
-                        tightPhone && state.checked -> (
-                            (maxHeight * 0.15f).coerceIn(72.dp, 88.dp) +
-                                ((state.textScale - 1f).coerceAtLeast(0f) * 30).dp
-                            ).coerceAtMost(100.dp)
-                        phone && state.checked -> (maxHeight * 0.22f).coerceIn(112.dp, 150.dp)
-                        tightPhone -> (maxHeight * 0.25f).coerceIn(118.dp, 150.dp)
-                        phone -> (maxHeight * 0.30f).coerceIn(150.dp, 210.dp)
-                        else -> 240.dp
+                    // The question card sizes to its content (heightIn minimum,
+                    // never a fixed fraction of the window), so long words wrap
+                    // instead of being squashed or clipped. The whole area
+                    // scrolls; only the "next" button stays pinned.
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = if (!phone && state.evenStudyLayout) {
+                            Arrangement.SpaceEvenly
+                        } else {
+                            Arrangement.spacedBy(10.dp)
+                        },
+                    ) {
+                        QuestionCard(
+                            state,
+                            question.questionText,
+                            question.word.tag,
+                            compact = state.checked,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        AnswerArea(state, typed, { typed = it }, twoColumns = !phone)
                     }
-                    Column(Modifier.fillMaxSize()) {
-                        Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = if (!phone && state.evenStudyLayout) Arrangement.SpaceEvenly else Arrangement.spacedBy(if (tightPhone) 5.dp else if (phone) 8.dp else 14.dp),
-                        ) {
-                            QuestionCard(
-                                state,
-                                question.questionText,
-                                question.word.tag,
-                                compact = phone && (tightPhone || state.checked),
-                                showHint = !(tightPhone && state.checked),
-                                modifier = Modifier.fillMaxWidth().height(questionHeight),
-                            )
-                            AnswerArea(
-                                state,
-                                typed,
-                                { typed = it },
-                                compactWide = false,
-                                compactPhone = phone,
-                                tightPhone = tightPhone,
-                                showNextButton = false,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (state.checked) {
-                            Spacer(Modifier.height(if (tightPhone) 3.dp else if (phone) 6.dp else 10.dp))
-                            NextQuestionButton(state, compact = phone)
-                        }
-                    }
+                    if (state.checked) NextQuestionButton(state)
                 }
             }
         }
@@ -782,25 +962,36 @@ private fun QuestionCard(
     text: String,
     tag: String,
     compact: Boolean = false,
-    showHint: Boolean = true,
     modifier: Modifier,
 ) {
-    Card(modifier.clickable { state.speakCurrent() }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.fillMaxSize().padding(if (compact) 6.dp else 16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            if (tag.isNotBlank()) Text(tag, fontSize = if (compact) 10.sp else 12.sp, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(if (compact) 3.dp else 10.dp))
+    OutlinedCard(modifier.clickable { state.speakCurrent() }) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = if (compact) 104.dp else 168.dp)
+                .padding(horizontal = 20.dp, vertical = if (compact) 14.dp else 24.dp),
+            Arrangement.Center,
+            Alignment.CenterHorizontally,
+        ) {
+            if (tag.isNotBlank()) {
+                Text(
+                    tag,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
             Text(
                 text,
-                fontSize = ((if (compact) 29 else 34) * state.textScale).sp,
-                lineHeight = ((if (compact) 34 else 42) * state.textScale).sp,
+                fontSize = ((if (compact) 28 else 34) * state.textScale).sp,
+                lineHeight = ((if (compact) 36 else 44) * state.textScale).sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            if (showHint) {
-                Spacer(Modifier.height(if (compact) 4.dp else 12.dp))
-                Text("タップして読み上げ", fontSize = if (compact) 9.sp else 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Spacer(Modifier.height(10.dp))
+            Text("タップして読み上げ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -810,28 +1001,23 @@ private fun AnswerArea(
     state: WebAppState,
     typed: String,
     setTyped: (String) -> Unit,
-    compactWide: Boolean,
-    compactPhone: Boolean,
-    tightPhone: Boolean = false,
-    showNextButton: Boolean,
-    modifier: Modifier,
+    twoColumns: Boolean,
 ) {
     val question = state.questions[state.currentIndex]
-    val compact = compactWide || compactPhone
-    Column(modifier, Arrangement.spacedBy(if (tightPhone) 5.dp else if (compact) 8.dp else 10.dp)) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         if (question.isMultipleChoice) {
-            if (compactWide) {
+            if (twoColumns) {
                 question.choices.chunked(2).forEach { choices ->
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                         choices.forEach { choice ->
-                            AnswerChoice(state, choice, question.correctAnswer, compact = true, modifier = Modifier.weight(1f))
+                            AnswerChoice(state, choice, question.correctAnswer, modifier = Modifier.weight(1f))
                         }
                         if (choices.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else {
                 question.choices.forEach { choice ->
-                    AnswerChoice(state, choice, question.correctAnswer, compact = compactPhone, modifier = Modifier.fillMaxWidth())
+                    AnswerChoice(state, choice, question.correctAnswer, modifier = Modifier.fillMaxWidth())
                 }
             }
         } else if (!state.checked) {
@@ -844,87 +1030,132 @@ private fun AnswerArea(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { state.submitAnswer(typed) }),
             )
-            Button({ state.submitAnswer(typed) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = typed.isNotBlank()) { Text("判定する") }
+            Button(
+                { state.submitAnswer(typed) },
+                Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                enabled = typed.isNotBlank(),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text("判定する", fontWeight = FontWeight.Bold) }
         }
         if (state.checked) {
             Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(
-                    containerColor = if (state.correct) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = if (state.correct) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer
+                    },
+                    contentColor = if (state.correct) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    },
                 ),
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(if (tightPhone) 7.dp else if (compact) 10.dp else 16.dp),
-                    Arrangement.spacedBy(if (tightPhone) 2.dp else if (compact) 3.dp else 5.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    Arrangement.spacedBy(3.dp),
                     Alignment.CenterHorizontally,
                 ) {
                     Text(
                         if (state.correct) "正解！" else "不正解",
-                        fontSize = if (tightPhone) 17.sp else if (compact) 18.sp else 21.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (state.correct) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                     )
                     Text(
                         "あなたの回答: ${state.answer}",
-                        fontSize = if (tightPhone) 13.sp else if (compact) 14.sp else 16.sp,
-                        lineHeight = if (tightPhone) 16.sp else if (compact) 20.sp else 24.sp,
-                        maxLines = if (compactWide) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        textAlign = TextAlign.Center,
                     )
                     Text(
                         "正解: ${question.correctAnswer}",
-                        fontSize = if (tightPhone) 13.sp else if (compact) 14.sp else 16.sp,
-                        lineHeight = if (tightPhone) 16.sp else if (compact) 20.sp else 24.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = if (compactWide) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
-            if (showNextButton) NextQuestionButton(state, compact)
         }
     }
 }
 
 @Composable
-private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: String, compact: Boolean, modifier: Modifier) {
+private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: String, modifier: Modifier) {
     val containerColor = when {
         state.checked && choice == correctAnswer -> MaterialTheme.colorScheme.secondaryContainer
         state.checked && choice == state.answer && !state.correct -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        else -> MaterialTheme.colorScheme.surface
     }
-    Button(
-        onClick = { state.submitAnswer(choice) },
-        enabled = !state.checked,
-        modifier = modifier.heightIn(min = if (compact) 48.dp else 54.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContainerColor = containerColor,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+    val contentColor = when {
+        state.checked && choice == correctAnswer -> MaterialTheme.colorScheme.onSecondaryContainer
+        state.checked && choice == state.answer && !state.correct -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val shape = MaterialTheme.shapes.medium
+    Box(
+        modifier
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(containerColor)
+            .border(
+                1.dp,
+                if (state.checked && (choice == correctAnswer || choice == state.answer)) {
+                    contentColor.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                shape,
+            )
+            .clickable(enabled = !state.checked) { state.submitAnswer(choice) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(choice, fontSize = ((if (compact) 14 else 15) * state.textScale).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            choice,
+            fontSize = (15 * state.textScale).sp,
+            lineHeight = (21 * state.textScale).sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            color = contentColor,
+        )
     }
 }
 
 @Composable
-private fun NextQuestionButton(state: WebAppState, compact: Boolean) {
-    Button(state::nextQuestion, Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 54.dp)) {
-        Text("次へ →", fontWeight = FontWeight.Bold)
+private fun NextQuestionButton(state: WebAppState) {
+    Button(
+        state::nextQuestion,
+        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Text("次へ →", fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
 @Composable
 private fun SummaryScreen(state: WebAppState) {
-    Box(Modifier.fillMaxSize().padding(22.dp), Alignment.Center) {
-        Card(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {
-            Column(Modifier.padding(28.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-                Text("学習完了", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${state.score} / ${state.questions.size}", fontSize = 43.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-                Text("正答率 ${state.score * 100 / state.questions.size.coerceAtLeast(1)}%")
-                Button(state::startStudy, Modifier.fillMaxWidth()) { Text("同じ条件でもう一度") }
-                OutlinedButton(state::showDashboard, Modifier.fillMaxWidth(), colors = neutralOutlinedButtonColors()) { Text("ダッシュボードへ") }
+    Box(Modifier.fillMaxSize().padding(20.dp), Alignment.Center) {
+        OutlinedCard(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+            Column(Modifier.padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                Text("学習完了", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${state.score} / ${state.questions.size}", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "正答率 ${state.score * 100 / state.questions.size.coerceAtLeast(1)}%",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(state::startStudy, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.medium) {
+                    Text("同じ条件でもう一度", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    state::showDashboard,
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text("ダッシュボードへ") }
             }
         }
     }

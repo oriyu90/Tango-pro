@@ -14,6 +14,13 @@ AndroidのRoom 2 schema、applicationId、既存migrationは変更しない。ma
 
 Chrome / Edgeの現行安定版をTier 1とする。Kotlin/WasmGC、OPFS SyncAccessHandle、Web Worker、Web Locks、Web Cryptoが必要である。非対応ブラウザやprivate modeの永続性は保証しない。
 
+Safari / Firefoxは機能検出で判定する（ブラウザ名では弾かない）。WasmGC・OPFS・Web Worker・SharedArrayBuffer（COOP/COEPによるクロスオリジン分離）が揃えば起動する。目安としてSafari 18.2以降（WasmGC対応）とFirefox最新版が該当する。不足する場合は起動画面で不足機能を明示し、読み込み中のまま止まらない。既知の差異:
+
+- Safariはホーム画面に追加していないサイトのストレージを一定期間で削除する場合がある（ITP）。学習記録ZIPの書き出しを案内する。
+- iOS Safariの読み上げ・効果音はユーザー操作起点でないと再生されない場合がある。効果音はAudioContextを共有し、suspended時はresumeする。
+- ZIP読込の展開はDecompressionStream（Safari 16.4以降 / Firefox 113以降）を使う。無い場合はエラー表示になる。
+- プライベートブラウズではOPFSやlocalStorageが使えず、起動できない・設定が保存されない場合がある。
+
 同時に複数タブから同じOPFS databaseを開かない。`browser-bridge.js`のWeb Locks APIで最初のタブだけがwriter lockを保持し、2つ目は案内画面を表示する。
 
 ## ローカル検証
