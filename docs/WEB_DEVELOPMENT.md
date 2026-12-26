@@ -6,7 +6,7 @@
 - `webApp`: Kotlin/Wasm + Compose Multiplatform UI、Room 3 repository、PWA資産
 - `sqliteWasmWorker`: AndroidX SQLite Web driverと`@sqlite.org/sqlite-wasm`を接続するWorker
 - Web DB: `tango-pro.db`をSQLite WasmのOPFS VFSへ保存
-- 公開URL: `https://yukiorita.pages.dev/projects/tango-pro/web/`
+- 公開URL: `https://studio-rizi.pages.dev/projects/tango-pro/web/`
 
 AndroidのRoom 2 schema、applicationId、既存migrationは変更しない。macOS版はSwift/SwiftUIのままとし、3版の移行契約はCSVと学習記録ZIP format version 1である。
 
@@ -41,12 +41,12 @@ bash scripts/run_web_tests.sh
 
 ```bash
 bash scripts/stage_web_for_pages.sh \
-  /absolute/path/to/yukiorita/website/projects/tango-pro/web
+  /absolute/path/to/studio-rizi/website/projects/tango-pro/web
 ```
 
 stage scriptはproduction bundleをbuildし、source mapを除外して同期し、全公開assetからcontent-derived build IDを作る。`build-info.json`へsource commit、build ID、base path、precache対象を記録し、同じIDをService Workerへ埋め込む。source treeがdirtyなら`sourceCommit`へ`-dirty`を付ける。公開commit確定後に再stageし、dirty表示のないbuildを公開する。
 
-`yukiorita/website/_headers`では `/projects/tango-pro/web/*` だけに次を指定する。
+`studio-rizi/website/_headers`では `/projects/tango-pro/web/*` だけに次を指定する。
 
 ```text
 Cross-Origin-Opener-Policy: same-origin
@@ -57,21 +57,16 @@ X-Content-Type-Options: nosniff
 
 `index.html`、`sw.js`、`build-info.json`は`no-cache`、content-hash付きWasmはimmutableとする。Service Workerのactivate処理はCache Storageの旧Tango Web cacheだけを削除し、OPFS、localStorage、Room dataを削除しない。
 
-## Studio Rizi側の検証
+## studio-rizi側の検証
 
-```bash
-npm ci
-npm run build
-npm run validate
-npm run count-files
-```
+bundleの同期先は `oriyu90/studio-rizi` の `website/projects/tango-pro/web/`（Tango proは studio-rizi のプロジェクト第1号で、Web版の正規オリジンは studio-rizi.pages.dev）。`main` へのpushでCloudflare Pagesへ自動デプロイされる。yukiorita側の同じパスは studio-rizi へ301リダイレクトする。
 
 公開後はread-onlyで次を確認する。
 
 ```bash
-curl -I https://yukiorita.pages.dev/projects/tango-pro/web/
-curl -I https://yukiorita.pages.dev/projects/tango-pro/web/sw.js
-curl -s https://yukiorita.pages.dev/projects/tango-pro/web/build-info.json
+curl -I https://studio-rizi.pages.dev/projects/tango-pro/web/
+curl -I https://studio-rizi.pages.dev/projects/tango-pro/web/sw.js
+curl -s https://studio-rizi.pages.dev/projects/tango-pro/web/build-info.json
 ```
 
 実際のWasm名は`build-info.json`から取得し、HTTP 200、`Content-Type: application/wasm`、COOP / COEP、ブラウザの`window.crossOriginIsolated === true`を確認する。

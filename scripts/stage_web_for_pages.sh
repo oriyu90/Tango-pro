@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 destination=${1:-}
 if [[ -z "$destination" ]]; then
-  echo "Usage: $0 /absolute/path/to/yukiorita/website/projects/tango-pro/web" >&2
+  echo "Usage: $0 /absolute/path/to/studio-rizi/website/projects/tango-pro/web" >&2
   exit 2
 fi
 if [[ "$destination" != /* || "$destination" != */website/projects/tango-pro/web ]]; then

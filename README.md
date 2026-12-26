@@ -4,7 +4,7 @@
 
 CSVで作った単語帳を取り込み、4択またはタイピングで学習するWeb / Android / macOSアプリです。英語・中国語・フランス語・ポルトガル語の読み上げ、単語帳別の出題設定、学習履歴、CSV共有、学習記録ZIPの相互移行に対応します。
 
-[Web版を開く](https://yukiorita.pages.dev/projects/tango-pro/web/) · [公式紹介サイト](https://yukiorita.pages.dev/projects/tango-pro/) · [v2.1.0をダウンロード](https://github.com/oriyu90/Tango-pro/releases/tag/v2.1.0)
+[Web版を開く](https://studio-rizi.pages.dev/projects/tango-pro/web/) · [公式紹介サイト](https://yukiorita.pages.dev/projects/tango-pro/) · [v2.1.0をダウンロード](https://github.com/oriyu90/Tango-pro/releases/tag/v2.1.0)
 
 > [!WARNING]
 > macOS DMG内のアプリはad-hoc署名・未Notarizeです。更新や移行の前に、設定画面から学習記録ZIPを保存してください。
@@ -81,11 +81,11 @@ macos/package_dmg.sh
 
 ## Web版をビルド
 
-JDK 17以上とChrome系ブラウザが必要です。Web版はKotlin/Wasm、Compose Multiplatform、Room 3、SQLite Wasm / OPFSで動作します。
+JDK 17以上とChrome系ブラウザが必要です。Web版はKotlin/Wasm、Compose Multiplatform、Room 3、SQLite Wasm / OPFSで動作します。Tango proは studio-rizi のプロジェクト第1号で、Web版の正規の場所は https://studio-rizi.pages.dev/projects/tango-pro/web/ です（学習データはこのオリジンのブラウザ内に保存されます）。
 
 ```bash
 bash scripts/run_web_tests.sh
-bash scripts/stage_web_for_pages.sh /absolute/path/to/yukiorita/website/projects/tango-pro/web
+bash scripts/stage_web_for_pages.sh /absolute/path/to/studio-rizi/website/projects/tango-pro/web
 ```
 
 公開bundle、Cloudflare Pages header、オフライン／複数タブ検証は [Web開発手順](docs/WEB_DEVELOPMENT.md) を参照してください。
