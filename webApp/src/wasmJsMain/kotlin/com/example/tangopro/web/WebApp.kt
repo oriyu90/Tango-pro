@@ -1597,7 +1597,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                     ) { Text("⏹ ${s.stop}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 if (narrow) {
-                    Column(Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier, Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                             Previous(Modifier.weight(1f))
                             PauseResume(Modifier.weight(1.2f))
@@ -1963,10 +1963,11 @@ private fun NextQuestionButton(state: WebAppState) {
 private fun SummaryScreen(state: WebAppState) {
     val s = state.strings
     BoxWithConstraints(Modifier.fillMaxSize().padding(PageGutter)) {
+        val availableHeight = maxHeight
         Box(Modifier.fillMaxSize(), Alignment.Center) {
         OutlinedCard(
             Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()
-                .heightIn(max = maxHeight),
+                .heightIn(max = availableHeight),
         ) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
