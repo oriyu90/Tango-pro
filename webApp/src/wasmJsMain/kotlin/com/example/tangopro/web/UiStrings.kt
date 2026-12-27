@@ -176,6 +176,8 @@ data class UiStrings(
     val noMatchingWords: String,
     val resultSaveFailed: (String) -> String,
     val genericFailure: String,
+    val speechNoVoice: String,
+    val speechFailed: String,
 ) {
     fun filterLabelFor(id: String): String = when (id) {
         "unstudied" -> filterUnstudied
@@ -356,6 +358,8 @@ private val JaStrings = UiStrings(
     noMatchingWords = "現在の条件に一致する単語がありません。",
     resultSaveFailed = { "学習結果を保存できませんでした: $it" },
     genericFailure = "処理に失敗しました。",
+    speechNoVoice = "このブラウザでは読み上げ用の音声が見つかりません。OSの音声（言語パック）を追加するか、別のブラウザでお試しください。",
+    speechFailed = "読み上げに失敗しました。ブラウザやOSの音声設定をご確認ください。",
 )
 
 private val EnStrings = UiStrings(
@@ -512,6 +516,8 @@ private val EnStrings = UiStrings(
     noMatchingWords = "No words match the current options.",
     resultSaveFailed = { "Could not save the result: $it" },
     genericFailure = "Something went wrong.",
+    speechNoVoice = "No speech voice was found in this browser. Add an OS voice (language pack) or try another browser.",
+    speechFailed = "Speech failed. Check your browser and OS speech settings.",
 )
 
 private val ZhStrings = UiStrings(
@@ -668,6 +674,8 @@ private val ZhStrings = UiStrings(
     noMatchingWords = "没有符合当前条件的单词。",
     resultSaveFailed = { "无法保存学习结果：$it" },
     genericFailure = "处理失败。",
+    speechNoVoice = "此浏览器中未找到朗读音色。请添加操作系统音色（语言包），或换一个浏览器试试。",
+    speechFailed = "朗读失败。请检查浏览器和操作系统的语音设置。",
 )
 
 private val FrStrings = UiStrings(
@@ -824,6 +832,8 @@ private val FrStrings = UiStrings(
     noMatchingWords = "Aucun mot ne correspond aux options actuelles.",
     resultSaveFailed = { "Impossible d'enregistrer le résultat : $it" },
     genericFailure = "Une erreur s'est produite.",
+    speechNoVoice = "Aucune voix de synthèse trouvée dans ce navigateur. Ajoutez une voix du système (pack de langue) ou essayez un autre navigateur.",
+    speechFailed = "Échec de la lecture vocale. Vérifiez les réglages vocaux du navigateur et du système.",
 )
 
 private val PtStrings = UiStrings(
@@ -980,4 +990,6 @@ private val PtStrings = UiStrings(
     noMatchingWords = "Nenhuma palavra corresponde às opções atuais.",
     resultSaveFailed = { "Não foi possível salvar o resultado: $it" },
     genericFailure = "Algo deu errado.",
+    speechNoVoice = "Nenhuma voz de leitura foi encontrada neste navegador. Adicione uma voz do sistema (pacote de idioma) ou tente outro navegador.",
+    speechFailed = "Falha na leitura em voz alta. Verifique as configurações de voz do navegador e do sistema.",
 )

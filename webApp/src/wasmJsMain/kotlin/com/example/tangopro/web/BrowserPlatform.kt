@@ -47,8 +47,10 @@ external fun shareTextFile(filename: String, text: String, mime: String)
 external fun openExternalWebsite(url: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(text, language, volume) => window.tangoProBridge.speak(text, language, volume)")
-external fun speak(text: String, language: String, volume: Double)
+// The callback reports "" once speech starts, or a failure status such as
+// "no-voice", "unsupported", "not-started", or "error:<name>".
+@JsFun("(text, language, volume, callback) => window.tangoProBridge.speak(text, language, volume, callback)")
+external fun speak(text: String, language: String, volume: Double, callback: (String) -> Unit)
 
 @OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(correct, volume) => window.tangoProBridge.playTone(correct, volume)")

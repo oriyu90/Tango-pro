@@ -31,28 +31,73 @@
     return compatible[0];
   };
 
-  const speakWithAvailableVoice = (synth, text, language, volume, requestId) => {
+  // Keep a reference so the utterance is not garbage-collected mid-speech
+  // (a long-standing Chromium bug can drop speech and its events).
+  let currentUtterance = null;
+
+  const speakWithAvailableVoice = (synth, text, language, volume, requestId, report) => {
     if (requestId !== speechRequestId) return;
+    const voices = synth.getVoices();
+    const voice = selectSpeechVoice(voices, language);
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = selectSpeechVoice(synth.getVoices(), language);
     utterance.lang = voice?.lang || language;
     if (voice) utterance.voice = voice;
     utterance.volume = Math.max(0, Math.min(1, Number(volume) || 0));
     utterance.rate = 1;
     utterance.pitch = 1;
-    synth.speak(utterance);
+    currentUtterance = utterance;
+
+    let started = false;
+    let settled = false;
+    const settle = status => {
+      if (settled || requestId !== speechRequestId) return;
+      settled = true;
+      clearTimeout(watchdog);
+      report?.(status);
+    };
+    utterance.onstart = () => { started = true; settle(""); };
+    utterance.onend = () => settle("");
+    utterance.onerror = event => {
+      const error = String(event?.error || "");
+      // Our own cancel() of a previous utterance is not a failure.
+      if (error === "interrupted" || error === "canceled") { settle(""); return; }
+      settle(error === "language-unavailable" || error === "voice-unavailable"
+        ? "no-voice" : `error:${error || "synthesis-failed"}`);
+    };
+    // Some engines (e.g. Chromium forks without Google network voices and
+    // without an OS speech service) accept the utterance and then never
+    // speak, firing no event at all. Surface that instead of failing mute.
+    const watchdog = setTimeout(() => {
+      if (!started && !synth.speaking) {
+        settle(voices.length && voice ? "not-started" : "no-voice");
+      }
+    }, 2000);
+
+    // Chromium can silently drop an utterance queued in the same tick as
+    // cancel(), so only cancel when something is actually queued, and give
+    // the engine a beat before speaking again. When idle, speak immediately
+    // so the call stays inside the user gesture (required on iOS Safari).
+    if (synth.paused) synth.resume?.();
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(() => {
+        if (requestId === speechRequestId) synth.speak(utterance);
+      }, 60);
+    } else {
+      synth.speak(utterance);
+    }
   };
 
-  const waitForVoicesAndSpeak = (synth, text, language, volume, requestId) => {
+  const waitForVoicesAndSpeak = (synth, text, language, volume, requestId, report) => {
     const finish = () => {
       pendingSpeechCleanup?.();
       pendingSpeechCleanup = null;
-      speakWithAvailableVoice(synth, text, language, volume, requestId);
+      speakWithAvailableVoice(synth, text, language, volume, requestId, report);
     };
     const onVoicesChanged = () => {
       if (synth.getVoices().length) finish();
     };
-    const timer = setTimeout(finish, 1000);
+    const timer = setTimeout(finish, 2500);
     synth.addEventListener?.("voiceschanged", onVoicesChanged);
     pendingSpeechCleanup = () => {
       clearTimeout(timer);
@@ -280,22 +325,25 @@
       }
       download(file, filename);
     },
-    speak(text, language, volume) {
+    speak(text, language, volume, report) {
       const synth = window.speechSynthesis;
       const normalizedText = String(text || "").trim();
       const normalizedLanguage = String(language || "").trim();
-      if (!synth || typeof SpeechSynthesisUtterance !== "function" || !normalizedText || !normalizedLanguage) return;
+      if (!normalizedText || !normalizedLanguage) return;
+      if (!synth || typeof SpeechSynthesisUtterance !== "function") {
+        report?.("unsupported");
+        return;
+      }
 
       speechRequestId += 1;
       const requestId = speechRequestId;
       pendingSpeechCleanup?.();
       pendingSpeechCleanup = null;
-      synth.cancel();
 
       if (synth.getVoices().length) {
-        speakWithAvailableVoice(synth, normalizedText, normalizedLanguage, volume, requestId);
+        speakWithAvailableVoice(synth, normalizedText, normalizedLanguage, volume, requestId, report);
       } else {
-        waitForVoicesAndSpeak(synth, normalizedText, normalizedLanguage, volume, requestId);
+        waitForVoicesAndSpeak(synth, normalizedText, normalizedLanguage, volume, requestId, report);
       }
     },
     playTone(correct, volume) {
@@ -358,6 +406,16 @@
     },
     removeLoading() { document.getElementById("loading")?.remove(); }
   };
+
+  // Prime the voice list early: getVoices() is often empty on first call
+  // and only fills in asynchronously, which would otherwise delay (and on
+  // some browsers, outside the user gesture, silently drop) first speech.
+  try {
+    window.speechSynthesis?.getVoices();
+    window.speechSynthesis?.addEventListener?.("voiceschanged", () => {
+      window.speechSynthesis?.getVoices();
+    });
+  } catch { /* speech simply stays unavailable in this context */ }
 
   addEventListener("pagehide", () => window.tangoProBridge.releaseDatabaseLock());
 })();

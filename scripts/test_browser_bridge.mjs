@@ -10,7 +10,12 @@ const createBridge = initialVoices => {
   const listeners = new Map();
   const speechSynthesis = {
     cancelCount: 0,
-    cancel() { this.cancelCount += 1; },
+    speaking: false,
+    pending: false,
+    paused: false,
+    resumeCount: 0,
+    resume() { this.resumeCount += 1; this.paused = false; },
+    cancel() { this.cancelCount += 1; this.speaking = false; this.pending = false; },
     getVoices() { return voices; },
     speak(utterance) { spoken.push(utterance); },
     addEventListener(type, listener) { listeners.set(type, listener); },
@@ -75,7 +80,7 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
   assert.equal(test.spoken[0].volume, 1);
   assert.equal(test.spoken[0].rate, 1);
   assert.equal(test.spoken[0].pitch, 1);
-  assert.equal(test.speechSynthesis.cancelCount, 1);
+  assert.equal(test.speechSynthesis.cancelCount, 0, "idle speech must not cancel (Chromium drops cancel+speak)");
 }
 
 {
@@ -100,6 +105,39 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
   test.loadVoices([english, japanese]);
   assert.equal(test.spoken.length, 1);
   assert.equal(test.spoken[0].voice, japanese);
+}
+
+
+{
+  // While speaking, a new request cancels and speaks after a short delay.
+  const test = createBridge([english]);
+  test.speechSynthesis.speaking = true;
+  const statuses = [];
+  test.bridge.speak("again", "en-US", 0.5, status => statuses.push(status));
+  assert.equal(test.speechSynthesis.cancelCount, 1);
+  assert.equal(test.spoken.length, 0, "speech after cancel should be delayed");
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(test.spoken.length, 1);
+  test.spoken[0].onstart();
+  assert.deepEqual(statuses, [""], "start should report success");
+}
+
+{
+  // Engine errors are reported instead of failing silently.
+  const test = createBridge([japanese]);
+  const statuses = [];
+  test.bridge.speak("bonjour", "fr-FR", 0.5, status => statuses.push(status));
+  test.spoken[0].onerror({ error: "language-unavailable" });
+  assert.deepEqual(statuses, ["no-voice"]);
+}
+
+{
+  // Our own cancellation is not reported as a failure.
+  const test = createBridge([english]);
+  const statuses = [];
+  test.bridge.speak("hello", "en-US", 0.5, status => statuses.push(status));
+  test.spoken[0].onerror({ error: "interrupted" });
+  assert.deepEqual(statuses, [""]);
 }
 
 console.log("Browser bridge tests: PASS");

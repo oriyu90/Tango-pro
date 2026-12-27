@@ -404,12 +404,27 @@ class WebAppState(
 
     fun stopStudy() { screen = WebScreen.DASHBOARD }
 
+    // Speech failures are surfaced once per session instead of failing
+    // silently on every question (e.g. browsers with no speech voice).
+    private var speechNoticeShown = false
+
     fun speakCurrent() {
         if (!ttsEnabled) return
         val question = questions.getOrNull(currentIndex) ?: return
         val group = selectedGroup ?: return
         val language = if (question.directionForward) StudyLanguage.fromCode(group.language).speechTag else "ja-JP"
-        if (language != null) speak(question.questionText, language, ttsVolume)
+        if (language != null) {
+            speak(question.questionText, language, ttsVolume) { status ->
+                if (status.isNotEmpty() && !speechNoticeShown) {
+                    speechNoticeShown = true
+                    notice = if (status == "no-voice" || status == "unsupported") {
+                        strings.speechNoVoice
+                    } else {
+                        strings.speechFailed
+                    }
+                }
+            }
+        }
     }
 
     // Latest result incorrect, newest first, capped at 200. Derived from
