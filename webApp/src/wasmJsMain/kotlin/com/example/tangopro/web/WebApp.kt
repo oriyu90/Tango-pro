@@ -463,17 +463,17 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                 shape = MaterialTheme.shapes.medium,
             ) { Text("学習を始める", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
             ActionGrid(
-                actions = listOf(
+                actions = listOf<Pair<String, () -> Unit>>(
                     "単語一覧・編集" to state::showWords,
-                    "単語帳を連結" to { showCombine = true },
+                    "単語帳を連結" to { showCombine = true; Unit },
                     "CSV保存" to { state.exportCsv(false) },
                     "共有" to { state.exportCsv(true) },
                     "学習記録ZIP保存" to state::exportStudyArchive,
                     "学習記録ZIP読込" to state::importStudyArchive,
-                    "進捗リセット" to { showReset = true },
+                    "進捗リセット" to { showReset = true; Unit },
                 ),
                 destructiveLabel = "単語帳を削除",
-                onDestructive = { showDelete = true },
+                onDestructive = { showDelete = true; Unit },
             )
             StorageCard(state)
             ExternalWebsiteFooter()
