@@ -22,6 +22,8 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     val rounds: Flow<Map<Long, Int>> = dao.observeRounds().map { rows ->
         rows.associate { it.groupId to (it.minimumStudyCount.coerceAtLeast(0) + 1) }
     }
+    val groupStats: Flow<Map<Long, com.example.tangopro.web.data.WebGroupStats>> =
+        dao.observeGroupStats().map { rows -> rows.associateBy { it.groupId } }
 
     fun words(groupId: Long): Flow<List<WordRecord>> = dao.observeWords(groupId).map { words -> words.map(WebWord::record) }
     suspend fun wordsDirect(groupId: Long): List<WordRecord> = dao.getWords(groupId).map(WebWord::record)

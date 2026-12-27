@@ -63,6 +63,14 @@ external fun getSetting(key: String): String?
 external fun setSetting(key: String, value: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.browserLanguages()")
+external fun browserLanguages(): String
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(epochMillis, locale) => window.tangoProBridge.formatDateTime(epochMillis, locale)")
+external fun formatDateTime(epochMillis: Double, locale: String): String
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("() => window.tangoProBridge.prefersDarkTheme()")
 external fun prefersDarkTheme(): Boolean
 

@@ -48,6 +48,19 @@ data class WebGroupRoundProgress(
     val minimumStudyCount: Int,
 )
 
+// Per-group achievement breakdown for the sidebar tape. Categories mirror
+// StudyProgress: learned = studied 2+ times and last correct, vague =
+// studied once and last correct, wrong = studied and last incorrect,
+// unstudied = never studied. Read-only aggregate; no schema change.
+data class WebGroupStats(
+    val groupId: Long,
+    val total: Int,
+    val learned: Int,
+    val vague: Int,
+    val wrong: Int,
+    val unstudied: Int,
+)
+
 @Dao
 interface WebWordDao {
     @Query("SELECT * FROM study_groups ORDER BY sortOrder ASC, createdAt DESC")
@@ -67,6 +80,17 @@ interface WebWordDao {
 
     @Query("SELECT groupId, MIN(studyCount) AS minimumStudyCount FROM words GROUP BY groupId")
     fun observeRounds(): Flow<List<WebGroupRoundProgress>>
+
+    @Query(
+        """SELECT groupId,
+                  COUNT(*) AS total,
+                  COALESCE(SUM(CASE WHEN studyCount >= 2 AND isCorrectLast THEN 1 ELSE 0 END), 0) AS learned,
+                  COALESCE(SUM(CASE WHEN studyCount = 1 AND isCorrectLast THEN 1 ELSE 0 END), 0) AS vague,
+                  COALESCE(SUM(CASE WHEN studyCount > 0 AND NOT isCorrectLast THEN 1 ELSE 0 END), 0) AS wrong,
+                  COALESCE(SUM(CASE WHEN studyCount = 0 THEN 1 ELSE 0 END), 0) AS unstudied
+           FROM words GROUP BY groupId"""
+    )
+    fun observeGroupStats(): Flow<List<WebGroupStats>>
 
     @Query("SELECT DISTINCT tag FROM words WHERE groupId = :groupId AND tag != '' ORDER BY tag")
     suspend fun getTags(groupId: Long): List<String>

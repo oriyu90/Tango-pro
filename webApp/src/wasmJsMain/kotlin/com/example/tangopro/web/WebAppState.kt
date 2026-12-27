@@ -12,12 +12,13 @@ import com.example.tangopro.domain.StudyRound
 import com.example.tangopro.model.StudyGroupRecord
 import com.example.tangopro.model.StudyQuestion
 import com.example.tangopro.model.WordRecord
+import com.example.tangopro.web.data.WebGroupStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-enum class WebScreen { DASHBOARD, WORDS, STUDY, SUMMARY }
+enum class WebScreen { DASHBOARD, WORDS, MISTAKES, STUDY, SUMMARY }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class PendingCsvImport(val suggestedName: String, val text: String)
 
@@ -30,6 +31,8 @@ class WebAppState(
         private set
     var rounds by mutableStateOf<Map<Long, Int>>(emptyMap())
         private set
+    var groupStats by mutableStateOf<Map<Long, WebGroupStats>>(emptyMap())
+        private set
     var selectedGroup by mutableStateOf<StudyGroupRecord?>(null)
         private set
     var words by mutableStateOf<List<WordRecord>>(emptyList())
@@ -38,7 +41,14 @@ class WebAppState(
         private set
     var isBusy by mutableStateOf(true)
         private set
-    var bootstrapProgress by mutableStateOf("データベースを準備しています…")
+    // Saved choice wins; otherwise follow the browser language list.
+    var uiLanguage by mutableStateOf(
+        getSetting("uiLanguage")?.let(UiLanguage::fromCode)
+            ?: UiLanguage.fromBrowserLanguages(browserLanguages()),
+    )
+        private set
+    val strings: UiStrings get() = uiStrings(uiLanguage)
+    var bootstrapProgress by mutableStateOf(uiStrings(uiLanguage).preparingDatabase)
         private set
     var notice by mutableStateOf<String?>(null)
         private set
@@ -60,6 +70,9 @@ class WebAppState(
     var rangeEnd by mutableStateOf("")
         private set
     var quizCount by mutableStateOf((getSetting("quizCount")?.toIntOrNull() ?: 10).takeIf { it in setOf(5, 10, 20, 50, 100_000) } ?: 10)
+        private set
+    // Per-question time limit in seconds for the selected group; 0 = none.
+    var timeLimitSeconds by mutableStateOf(0)
         private set
     // Follow the browser/OS color scheme by default. An explicit choice
     // (including the legacy darkTheme switch) is kept until changed.
@@ -126,14 +139,15 @@ class WebAppState(
             }
         }
         scope.launch { repository.rounds.collectLatest { rounds = it } }
+        scope.launch { repository.groupStats.collectLatest { groupStats = it } }
         scope.launch {
             try {
                 repository.bootstrapBundledGroups { completed, total ->
-                    bootstrapProgress = "組み込み単語帳を準備しています ($completed / $total)"
+                    bootstrapProgress = strings.preparingBundled(completed, total)
                 }
                 requestPersistentStorage { persistentStorage = it }
             } catch (error: Throwable) {
-                notice = "初期化に失敗しました: ${error.message ?: error::class.simpleName}"
+                notice = strings.initFailed(error.message ?: error::class.simpleName ?: "")
             } finally {
                 isBusy = false
                 removeLoading()
@@ -156,6 +170,8 @@ class WebAppState(
         rangeEnd = groupSetting(group.id, "rangeEnd") ?: ""
         quizCount = (groupSetting(group.id, "quizCount")?.toIntOrNull() ?: getSetting("quizCount")?.toIntOrNull() ?: 10)
             .takeIf { it in setOf(5, 10, 20, 50, 100_000) } ?: 10
+        timeLimitSeconds = (groupSetting(group.id, "timeLimitSeconds")?.toIntOrNull() ?: 0)
+            .takeIf { it in TIME_LIMIT_OPTIONS } ?: 0
         wordsJob = scope.launch {
             repository.words(group.id).collectLatest { updated ->
                 words = updated
@@ -166,6 +182,7 @@ class WebAppState(
 
     fun showDashboard() { screen = WebScreen.DASHBOARD }
     fun showWords() { if (selectedGroup != null) screen = WebScreen.WORDS }
+    fun showMistakes() { if (selectedGroup != null) screen = WebScreen.MISTAKES }
     fun clearNotice() { notice = null }
 
     fun setDirection(value: Boolean) {
@@ -184,6 +201,14 @@ class WebAppState(
     fun setRangeStart(value: String) { rangeStart = value.filter(Char::isDigit).take(6); setCurrentGroupSetting("rangeStart", rangeStart) }
     fun setRangeEnd(value: String) { rangeEnd = value.filter(Char::isDigit).take(6); setCurrentGroupSetting("rangeEnd", rangeEnd) }
     fun setQuizCount(value: Int) { quizCount = value; setCurrentGroupSetting("quizCount", value.toString()) }
+    fun setTimeLimitSeconds(value: Int) {
+        timeLimitSeconds = value.takeIf { it in TIME_LIMIT_OPTIONS } ?: 0
+        setCurrentGroupSetting("timeLimitSeconds", timeLimitSeconds.toString())
+    }
+    fun setUiLanguage(value: UiLanguage) {
+        uiLanguage = value
+        setSetting("uiLanguage", value.code)
+    }
     fun setThemeMode(value: ThemeMode) {
         themeMode = value
         setSetting("themeMode", value.name.lowercase())
@@ -199,7 +224,7 @@ class WebAppState(
 
     fun importCsv() {
         pickTextFile(".csv,text/csv,text/plain") { filename, text ->
-            pendingCsvImport = PendingCsvImport(filename.substringBeforeLast('.').ifBlank { "新しい単語帳" }, text)
+            pendingCsvImport = PendingCsvImport(filename.substringBeforeLast('.').ifBlank { strings.newWordbookDefault }, text)
         }
     }
 
@@ -210,45 +235,46 @@ class WebAppState(
         if (name.isBlank()) return
         pendingCsvImport = null
         scope.launch {
-            runBusy("CSVを読み込んでいます…") {
+            runBusy(strings.loadingCsv) {
                 val normalizedName = name.trim().take(200)
                 val id = repository.importCsv(normalizedName, language, pending.text)
                 selectGroup(repository.groupsDirect().firstOrNull { it.id == id })
-                notice = "「$normalizedName」を追加しました。"
+                notice = strings.addedWordbook(normalizedName)
             }
         }
     }
 
     fun combineGroups(groupIds: List<Long>, name: String, language: String) {
         scope.launch {
-            runBusy("単語帳を連結しています…") {
+            runBusy(strings.combining) {
                 val normalizedName = name.trim().take(200)
                 val id = repository.combine(groupIds, normalizedName, language)
                 selectGroup(repository.groupsDirect().firstOrNull { it.id == id })
-                notice = "「$normalizedName」を作成しました。"
+                notice = strings.createdWordbook(normalizedName)
             }
         }
     }
 
-    fun exportCsv(share: Boolean = false) {
+    // CSV leaves the app through the share sheet; shareTextFile falls back
+    // to a plain download where the Web Share API is unavailable.
+    fun shareCsv() {
         val group = selectedGroup ?: return
         scope.launch {
             try {
                 val csv = repository.exportCsv(group.id)
                 val filename = "${safeFilename(group.name)}.csv"
-                if (share) shareTextFile(filename, csv, "text/csv;charset=utf-8")
-                else downloadText(filename, csv, "text/csv;charset=utf-8")
+                shareTextFile(filename, csv, "text/csv;charset=utf-8")
             } catch (error: Throwable) {
-                notice = "CSVを書き出せませんでした: ${error.message}"
+                notice = strings.csvExportFailed(error.message ?: "")
             }
         }
     }
 
     fun exportStudyArchive() {
         scope.launch {
-            runBusy("学習記録ZIPを作成しています…") {
+            runBusy(strings.creatingArchive) {
                 archiveService.export()
-                notice = "学習記録ZIPを書き出しました。"
+                notice = strings.archiveSaved
             }
         }
     }
@@ -256,13 +282,13 @@ class WebAppState(
     fun importStudyArchive() {
         pickStudyArchive { entriesJson, error ->
             if (error.isNotBlank()) {
-                notice = "学習記録ZIPを開けませんでした: $error"
+                notice = strings.archiveOpenFailed(error)
                 return@pickStudyArchive
             }
             scope.launch {
-                runBusy("学習記録ZIPを検証しています…") {
+                runBusy(strings.verifyingArchive) {
                     val (merged, added) = archiveService.import(entriesJson)
-                    notice = "学習記録を読み込みました（統合${merged}冊・追加${added}冊）。"
+                    notice = strings.archiveLoaded(merged, added)
                 }
             }
         }
@@ -276,27 +302,27 @@ class WebAppState(
                 val updated = group.copy(name = name.trim().take(200), language = StudyLanguage.normalize(language))
                 repository.updateGroup(updated)
                 selectedGroup = updated
-                notice = "単語帳情報を更新しました。"
-            } catch (error: Throwable) { notice = "更新できませんでした: ${error.message}" }
+                notice = strings.groupUpdated
+            } catch (error: Throwable) { notice = strings.updateFailed(error.message ?: "") }
         }
     }
 
     fun updateWord(word: WordRecord) {
         if (word.term.isBlank() || word.meaning.isBlank()) return
         scope.launch {
-            try { repository.updateWord(word); notice = "単語を更新しました。" }
-            catch (error: Throwable) { notice = "更新できませんでした: ${error.message}" }
+            try { repository.updateWord(word); notice = strings.wordUpdated }
+            catch (error: Throwable) { notice = strings.updateFailed(error.message ?: "") }
         }
     }
 
     fun deleteSelectedGroup() {
         val group = selectedGroup ?: return
         scope.launch {
-            runBusy("削除しています…") {
+            runBusy(strings.deleting) {
                 repository.deleteGroup(group.id)
                 selectGroup(null)
                 screen = WebScreen.DASHBOARD
-                notice = "「${group.name}」を削除しました。"
+                notice = strings.deletedWordbook(group.name)
             }
         }
     }
@@ -304,8 +330,8 @@ class WebAppState(
     fun resetProgress() {
         val group = selectedGroup ?: return
         scope.launch {
-            try { repository.resetProgress(group.id); notice = "学習記録をリセットしました。" }
-            catch (error: Throwable) { notice = "リセットできませんでした: ${error.message}" }
+            try { repository.resetProgress(group.id); notice = strings.progressResetDone }
+            catch (error: Throwable) { notice = strings.resetFailed(error.message ?: "") }
         }
     }
 
@@ -321,7 +347,7 @@ class WebAppState(
         val selected = StudyFilterMode.select(source, filterMode)
             .let { if (quizCount == 100_000) it else it.take(quizCount) }
         if (selected.isEmpty()) {
-            notice = "現在の条件に一致する単語がありません。"
+            notice = strings.noMatchingWords
             return
         }
         questions = QuizQuestionFactory.create(selected, words, directionForward, multipleChoice)
@@ -344,7 +370,22 @@ class WebAppState(
         playTone(correct, soundVolume)
         scope.launch {
             try { repository.recordResult(question.word.id, correct) }
-            catch (error: Throwable) { notice = "学習結果を保存できませんでした: ${error.message}" }
+            catch (error: Throwable) { notice = strings.resultSaveFailed(error.message ?: "") }
+        }
+    }
+
+    // Time ran out: record as incorrect and reveal the answer, same as a
+    // wrong submission but without requiring any input.
+    fun timeoutAnswer() {
+        if (checked) return
+        val question = questions.getOrNull(currentIndex) ?: return
+        answer = strings.timeUp
+        correct = false
+        checked = true
+        playTone(false, soundVolume)
+        scope.launch {
+            try { repository.recordResult(question.word.id, false) }
+            catch (error: Throwable) { notice = strings.resultSaveFailed(error.message ?: "") }
         }
     }
 
@@ -371,6 +412,13 @@ class WebAppState(
         if (language != null) speak(question.questionText, language, ttsVolume)
     }
 
+    // Latest result incorrect, newest first, capped at 200. Derived from
+    // existing per-word fields; no history table is introduced.
+    val recentMistakes: List<WordRecord>
+        get() = words
+            .filter { it.studyCount > 0 && !it.isCorrectLast }
+            .sortedByDescending { it.lastStudiedAt }
+            .take(200)
     val learned: Int get() = words.count(StudyProgress::isLearned)
     val vague: Int get() = words.count(StudyProgress::isVague)
     val review: Int get() = words.size - learned - vague
@@ -381,7 +429,7 @@ class WebAppState(
         isBusy = true
         bootstrapProgress = label
         try { block() }
-        catch (error: Throwable) { notice = error.message ?: "処理に失敗しました。" }
+        catch (error: Throwable) { notice = error.message ?: strings.genericFailure }
         finally { isBusy = false }
     }
 
@@ -396,5 +444,7 @@ private fun settingBoolean(key: String, default: Boolean): Boolean =
 private fun groupSetting(groupId: Long, key: String): String? = getSetting("group.$groupId.$key")
 private fun groupBoolean(groupId: Long, key: String, default: Boolean): Boolean =
     groupSetting(groupId, key)?.toBooleanStrictOrNull() ?: default
+
+val TIME_LIMIT_OPTIONS = setOf(0, 5, 10, 15, 30, 60)
 
 private fun safeFilename(value: String): String = value.replace(Regex("[\\/:*?\"<>|]"), "_").take(100)

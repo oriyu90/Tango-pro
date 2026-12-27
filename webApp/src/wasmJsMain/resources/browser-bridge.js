@@ -325,6 +325,20 @@
       try { localStorage.setItem(`tango-pro.${key}`, value); }
       catch { /* settings simply do not persist in this context */ }
     },
+    browserLanguages() {
+      try {
+        const list = navigator.languages?.length ? navigator.languages : [navigator.language];
+        return list.filter(Boolean).join(",");
+      } catch { return ""; }
+    },
+    formatDateTime(epochMillis, locale) {
+      try {
+        return new Intl.DateTimeFormat(locale || undefined, {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit",
+        }).format(new Date(Number(epochMillis)));
+      } catch { return ""; }
+    },
     prefersDarkTheme() {
       return typeof matchMedia === "function" &&
         matchMedia("(prefers-color-scheme: dark)").matches;

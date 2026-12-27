@@ -29,7 +29,22 @@
   </style>
 </head>
 <body>
-  <div id="loading" role="status"><div><div class="brand">Tango pro</div><div class="sub">起動しています…</div><div class="bar"><i></i></div></div></div>
+  <div id="loading" role="status"><div><div class="brand">Tango pro</div><div class="sub" id="loading-sub">起動しています…</div><div class="bar"><i></i></div></div></div>
+  <script>
+    // Loading text follows the saved UI language, else the browser language.
+    try {
+      const texts = {
+        ja: "起動しています…", en: "Starting…", zh: "正在启动…",
+        fr: "Démarrage…", pt: "Iniciando…",
+      };
+      const saved = localStorage.getItem("tango-pro.uiLanguage");
+      const candidates = [saved, ...(navigator.languages || [navigator.language])]
+        .filter(Boolean).map(tag => String(tag).toLowerCase().split("-")[0]);
+      const lang = candidates.find(code => code in texts) || "ja";
+      document.getElementById("loading-sub").textContent = texts[lang];
+      document.documentElement.lang = lang;
+    } catch { /* keep the Japanese default */ }
+  </script>
   <script>
     // Respect a manual theme choice on the loading screen too; without one,
     // the prefers-color-scheme rules above follow the browser/OS.
