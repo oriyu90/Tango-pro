@@ -229,6 +229,7 @@ fun TangoWebApp(state: WebAppState) {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).safeContentPadding()) {
                 when (state.screen) {
+                    WebScreen.SETUP -> SetupScreen(state)
                     WebScreen.DASHBOARD -> Dashboard(state)
                     WebScreen.WORDS -> WordEditor(state)
                     WebScreen.MISTAKES -> MistakesScreen(state)
@@ -324,6 +325,180 @@ private fun BusyOverlay(label: String) {
             }
         }
     }
+}
+
+// First-run setup: choose which standard wordbooks to add, and/or add
+// your own from CSV / study archive. Shown only for a truly empty
+// database (or an unfinished setup); existing users never see it.
+@Composable
+private fun SetupScreen(state: WebAppState) {
+    val s = state.strings
+    val presentNames = state.groups.map { it.name }.toSet()
+    val catalog = com.example.tangopro.domain.BundledGroupCatalog.all
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().fillMaxHeight()
+                .padding(horizontal = PageGutter, vertical = PageGutter),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text(s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(s.setupWelcome, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(CardPadding), Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(s.setupBundledTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(
+                                    s.setupBundledNote,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                s.setupSelectedCount(
+                                    catalog.count { it.id in state.setupSelectedIds || it.displayName in presentNames },
+                                    catalog.size,
+                                ),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = state::selectAllSetup, colors = neutralTextButtonColors()) {
+                                Text(s.setupSelectAll)
+                            }
+                            TextButton(onClick = state::selectNoneSetup, colors = neutralTextButtonColors()) {
+                                Text(s.setupSelectNone)
+                            }
+                        }
+                        catalog.forEach { spec ->
+                            val alreadyAdded = spec.displayName in presentNames
+                            val checked = alreadyAdded || spec.id in state.setupSelectedIds
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(enabled = !alreadyAdded) {
+                                        state.toggleSetupSelection(spec.id, !checked)
+                                    }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = if (alreadyAdded) null else { value ->
+                                        state.toggleSetupSelection(spec.id, value)
+                                    },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = s.selectGroup(spec.displayName)
+                                    },
+                                )
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(8.dp))
+                                        .background(roundBadgeColor(1))
+                                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        spec.language.uppercase().take(2),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        color = Color.White,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(spec.displayName, Modifier.weight(1f), fontSize = 15.sp)
+                                if (alreadyAdded) {
+                                    Text(
+                                        s.setupAlreadyAdded,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(CardPadding), Arrangement.spacedBy(8.dp)) {
+                        Text(s.setupOwnTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                            s.setupOwnNote,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (state.groups.isNotEmpty()) {
+                            Text(s.setupOwnAdded(state.groups.size), fontSize = 13.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = state::importCsv,
+                                modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
+                                colors = neutralOutlinedButtonColors(),
+                            ) { Text(s.addFromCsv, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                            OutlinedButton(
+                                onClick = state::importStudyArchive,
+                                modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
+                                colors = neutralOutlinedButtonColors(),
+                            ) { Text(s.loadArchive, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = state::completeSetup,
+                modifier = Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text(s.setupStart, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            TextButton(
+                onClick = state::skipSetup,
+                modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
+                colors = neutralTextButtonColors(),
+            ) { Text(s.setupSkip) }
+        }
+    }
+}
+
+// Add standard wordbooks later: list the ones not present yet.
+@Composable
+private fun BundledWordbooksDialog(state: WebAppState, dismiss: () -> Unit) {
+    val s = state.strings
+    val presentNames = state.groups.map { it.name }.toSet()
+    val missing = com.example.tangopro.domain.BundledGroupCatalog.all
+        .filter { it.displayName !in presentNames }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
+        title = { Text(s.bundledWordbooks) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+                if (missing.isEmpty()) {
+                    Text(s.bundledAllAdded, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                missing.forEach { spec ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(roundBadgeColor(1))
+                                .padding(horizontal = 7.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                spec.language.uppercase().take(2),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                color = Color.White,
+                            )
+                        }
+                        Text(spec.displayName, Modifier.weight(1f), fontSize = 14.sp)
+                        TextButton(
+                            onClick = { state.addBundledGroup(spec.id) },
+                            colors = neutralTextButtonColors(),
+                        ) { Text(s.add) }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -521,12 +696,22 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     val s = state.strings
     val group = state.selectedGroup
     if (group == null) {
+        var showBundled by remember { mutableStateOf(false) }
         Box(modifier.padding(24.dp), Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(s.noWordbooks, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = state::importCsv) { Text(s.addFromCsv) }
+                OutlinedButton(
+                    onClick = { showBundled = true },
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(s.addBundledWordbooks) }
+                OutlinedButton(
+                    onClick = state::importStudyArchive,
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(s.loadArchive) }
             }
         }
+        if (showBundled) BundledWordbooksDialog(state) { showBundled = false }
         return
     }
     var showSettings by remember { mutableStateOf(false) }
@@ -824,6 +1009,7 @@ private fun StorageCard(state: WebAppState) {
 @Composable
 private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
     val s = state.strings
+    var showBundled by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
@@ -874,9 +1060,16 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                 }
                 Text(s.soundVolume((state.soundVolume * 100).toInt()), fontSize = 14.sp)
                 Slider(state.soundVolume.toFloat(), { state.setSoundVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) })
+                Text(s.bundledWordbooks, fontSize = 14.sp)
+                OutlinedButton(
+                    onClick = { showBundled = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(s.addBundledWordbooks) }
             }
         },
     )
+    if (showBundled) BundledWordbooksDialog(state) { showBundled = false }
 }
 
 @Composable

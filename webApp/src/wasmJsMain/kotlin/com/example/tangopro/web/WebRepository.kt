@@ -45,6 +45,81 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         }
     }
 
+    // --- First-run setup ---
+    // Two app_meta rows drive the setup screen; no schema change.
+    // setup.started is recorded when the setup screen is first shown,
+    // setup.completed when it finishes, is skipped, or an existing
+    // (pre-setup) user is migrated. Declined bundled books still get
+    // their bundled.<id> marker so bootstrap never resurrects them,
+    // while a future catalog addition (no marker yet) is still
+    // auto-imported by bootstrapBundledGroups as before.
+    suspend fun setupInfo(): SetupInfo {
+        val hasGroups = dao.getGroups().isNotEmpty()
+        var hasBundledMarker = false
+        for (spec in BundledGroupCatalog.all) {
+            if (dao.getMeta("bundled.${spec.id}") == "1") {
+                hasBundledMarker = true
+                break
+            }
+        }
+        return SetupInfo(
+            setupStarted = dao.getMeta(SETUP_STARTED_KEY) == "1",
+            setupCompleted = dao.getMeta(SETUP_COMPLETED_KEY) == "1",
+            hasGroups = hasGroups,
+            hasBundledMarker = hasBundledMarker,
+        )
+    }
+
+    suspend fun markSetupStarted() = dao.putMeta(AppMeta(SETUP_STARTED_KEY, "1"))
+
+    suspend fun markSetupCompleted() = dao.putMeta(AppMeta(SETUP_COMPLETED_KEY, "1"))
+
+    // Import only the selected bundled books, mark every catalog entry
+    // (selected or declined) as decided, and complete setup. Idempotent:
+    // books already present by name are kept, never duplicated, so a
+    // crash mid-setup can safely re-run completion.
+    suspend fun completeSetup(
+        selectedIds: Set<String>,
+        onProgress: (Int, Int) -> Unit,
+        loadCsv: suspend (String) -> String = ::fetchBundledCsv,
+    ) {
+        val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
+        BundledGroupCatalog.all.forEachIndexed { index, spec ->
+            if (spec.id in selectedIds && spec.displayName !in existingNames) {
+                importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
+                existingNames += spec.displayName
+            }
+            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+            onProgress(index + 1, BundledGroupCatalog.all.size)
+        }
+        markSetupCompleted()
+    }
+
+    // Skip: no bundled books now; all are marked decided so the next
+    // launch does not auto-import them. They can be added later.
+    suspend fun skipSetup() {
+        BundledGroupCatalog.all.forEach { spec ->
+            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+        }
+        markSetupCompleted()
+    }
+
+    // Add one bundled book after setup (settings / empty state).
+    // Returns false when a group with the same name already exists.
+    suspend fun addBundledGroup(
+        specId: String,
+        loadCsv: suspend (String) -> String = ::fetchBundledCsv,
+    ): Boolean {
+        val spec = BundledGroupCatalog.all.firstOrNull { it.id == specId } ?: return false
+        if (dao.getGroups().any { it.name == spec.displayName }) {
+            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+            return false
+        }
+        importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
+        dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+        return true
+    }
+
     suspend fun importCsv(name: String, language: String, text: String, appendAtEnd: Boolean = false): Long {
         val rows = CsvCodec.parse(text, maxRecords = 100_000).mapNotNull { fields ->
             if (fields.size < 2) return@mapNotNull null
@@ -177,6 +252,22 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         }
     }
 }
+
+data class SetupInfo(
+    val setupStarted: Boolean,
+    val setupCompleted: Boolean,
+    val hasGroups: Boolean,
+    val hasBundledMarker: Boolean,
+) {
+    // A pre-setup user always has groups or bundled markers, because the
+    // old version imported the catalog on launch. Only a truly empty
+    // database counts as a first run.
+    val isExistingUser: Boolean get() = hasGroups || hasBundledMarker
+    val needsSetup: Boolean get() = !setupCompleted && (setupStarted || !isExistingUser)
+}
+
+private const val SETUP_STARTED_KEY = "setup.started"
+private const val SETUP_COMPLETED_KEY = "setup.completed"
 
 data class ImportedArchiveGroup(
     val name: String,

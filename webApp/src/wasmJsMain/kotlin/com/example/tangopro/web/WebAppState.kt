@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-enum class WebScreen { DASHBOARD, WORDS, MISTAKES, STUDY, SUMMARY }
+enum class WebScreen { SETUP, DASHBOARD, WORDS, MISTAKES, STUDY, SUMMARY }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class PendingCsvImport(val suggestedName: String, val text: String)
 
@@ -145,8 +145,24 @@ class WebAppState(
         scope.launch { repository.groupStats.collectLatest { groupStats = it } }
         scope.launch {
             try {
-                repository.bootstrapBundledGroups { completed, total ->
-                    bootstrapProgress = strings.preparingBundled(completed, total)
+                val info = repository.setupInfo()
+                when {
+                    info.needsSetup -> {
+                        // True first run (or setup left unfinished): do not
+                        // auto-import the catalog; let the user choose.
+                        repository.markSetupStarted()
+                        screen = WebScreen.SETUP
+                    }
+                    else -> {
+                        // Existing user from a pre-setup version, or setup
+                        // already done. Migrate the flag and keep the old
+                        // bootstrap, which only imports catalog entries
+                        // without a marker (future additions).
+                        if (!info.setupCompleted) repository.markSetupCompleted()
+                        repository.bootstrapBundledGroups { completed, total ->
+                            bootstrapProgress = strings.preparingBundled(completed, total)
+                        }
+                    }
                 }
                 requestPersistentStorage { persistentStorage = it }
             } catch (error: Throwable) {
@@ -154,6 +170,59 @@ class WebAppState(
             } finally {
                 isBusy = false
                 removeLoading()
+            }
+        }
+    }
+
+    // --- First-run setup selection ---
+    // Default to all standard books checked, matching the old
+    // auto-import behaviour for a single-tap start.
+    var setupSelectedIds by mutableStateOf(
+        com.example.tangopro.domain.BundledGroupCatalog.all.map { it.id }.toSet(),
+    )
+        private set
+
+    fun toggleSetupSelection(specId: String, selected: Boolean) {
+        setupSelectedIds = if (selected) setupSelectedIds + specId else setupSelectedIds - specId
+    }
+
+    fun selectAllSetup() {
+        setupSelectedIds = com.example.tangopro.domain.BundledGroupCatalog.all.map { it.id }.toSet()
+    }
+
+    fun selectNoneSetup() {
+        setupSelectedIds = emptySet()
+    }
+
+    fun completeSetup() {
+        scope.launch {
+            runBusy(strings.setupPreparing(0, com.example.tangopro.domain.BundledGroupCatalog.all.size)) {
+                repository.completeSetup(setupSelectedIds) { completed, total ->
+                    bootstrapProgress = strings.setupPreparing(completed, total)
+                }
+                screen = WebScreen.DASHBOARD
+            }
+        }
+    }
+
+    fun skipSetup() {
+        scope.launch {
+            runBusy(strings.preparingDatabase) {
+                repository.skipSetup()
+                screen = WebScreen.DASHBOARD
+            }
+        }
+    }
+
+    // Add a standard book after setup (settings / empty state).
+    fun addBundledGroup(specId: String) {
+        scope.launch {
+            runBusy(strings.preparingDatabase) {
+                val spec = com.example.tangopro.domain.BundledGroupCatalog.all
+                    .firstOrNull { it.id == specId }
+                if (repository.addBundledGroup(specId) && spec != null) {
+                    notice = strings.addedWordbook(spec.displayName)
+                }
             }
         }
     }
