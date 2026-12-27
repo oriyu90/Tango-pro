@@ -136,6 +136,16 @@ class WebAppState(
         private set
     var persistentStorage by mutableStateOf<Boolean?>(null)
         private set
+    var installState by mutableStateOf("unavailable")
+        private set
+
+    fun refreshInstallState() {
+        installState = pwaInstallState()
+    }
+
+    fun installApp() {
+        promptPwaInstall { refreshInstallState() }
+    }
 
     var questions by mutableStateOf<List<StudyQuestion>>(emptyList())
         private set

@@ -1,5 +1,23 @@
 (() => {
   const base = "/projects/tango-pro/web/";
+  // PWA install: capture Chromium's deferred prompt so the in-app
+  // settings button can offer installation. Safari has neither this
+  // event nor navigator.install(); there the UI shows the manual
+  // "Add to Home Screen" hint instead, and nothing here runs.
+  let deferredInstallPrompt = null;
+  let installCompleted = false;
+  window.addEventListener?.("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+  });
+  window.addEventListener?.("appinstalled", () => {
+    deferredInstallPrompt = null;
+    installCompleted = true;
+  });
+  const isStandaloneDisplay = () =>
+    installCompleted ||
+    window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
+    navigator.standalone === true;
   let releaseDatabaseLock = null;
   let pendingSpeechCleanup = null;
   let speechRequestId = 0;
@@ -380,6 +398,38 @@
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(console.error);
       }
+    },
+    // "installed" | "prompt" (deferred beforeinstallprompt) |
+    // "install-api" (navigator.install, Chrome/Edge 158+) | "unavailable"
+    installState() {
+      if (isStandaloneDisplay()) return "installed";
+      if (deferredInstallPrompt) return "prompt";
+      if (typeof navigator.install === "function") return "install-api";
+      return "unavailable";
+    },
+    promptInstall(callback) {
+      if (deferredInstallPrompt) {
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try {
+          promptEvent.prompt();
+          Promise.resolve(promptEvent.userChoice)
+            .then(choice => callback(choice?.outcome || "dismissed"))
+            .catch(() => callback("dismissed"));
+        } catch { callback("dismissed"); }
+        return;
+      }
+      if (typeof navigator.install === "function") {
+        // Must run inside the click handler's user activation; the
+        // Kotlin side calls this directly from the button onClick.
+        try {
+          Promise.resolve(navigator.install())
+            .then(() => { installCompleted = true; callback("accepted"); })
+            .catch(() => callback("dismissed"));
+        } catch { callback("dismissed"); }
+        return;
+      }
+      callback("unavailable");
     },
     requestPersistentStorage(callback) {
       if (!navigator.storage?.persist) {

@@ -16,6 +16,16 @@ external fun registerServiceWorker()
 @JsFun("(callback) => window.tangoProBridge.requestPersistentStorage(callback)")
 external fun requestPersistentStorage(callback: (Boolean) -> Unit)
 
+// PWA install state: "installed", "prompt", "install-api", or
+// "unavailable" (Safari: manual Add to Home Screen only).
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.installState()")
+external fun pwaInstallState(): String
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(callback) => window.tangoProBridge.promptInstall(callback)")
+external fun promptPwaInstall(callback: (String) -> Unit)
+
 @OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(accept, callback) => window.tangoProBridge.pickTextFile(accept, callback)")
 external fun pickTextFile(accept: String, callback: (String, String) -> Unit)

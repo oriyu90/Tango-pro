@@ -807,6 +807,25 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                     onClick = state::openSetupFromSettings,
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.manageBundledWordbooks) }
+                LaunchedEffect(Unit) { state.refreshInstallState() }
+                Text(s.installTitle, fontSize = 14.sp)
+                when (state.installState) {
+                    "installed" -> Text(
+                        s.installInstalled,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    "prompt", "install-api" -> OutlinedButton(
+                        onClick = { state.installApp() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
+                        colors = neutralOutlinedButtonColors(),
+                    ) { Text(s.installButton) }
+                    else -> Text(
+                        s.installHint,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 OutlinedButton(
                     onClick = state::importStudyArchive,
                     colors = neutralOutlinedButtonColors(),

@@ -277,4 +277,15 @@ const portuguesePT = { name: "Portuguese Portugal", lang: "pt-PT", default: true
   test.bridge.setPlaybackKeepAlive(false, false);
 }
 
+{
+  // PWA install guards: without beforeinstallprompt / navigator.install
+  // (e.g. Safari) the state is "unavailable" and prompting is a no-op
+  // that reports back instead of throwing.
+  const test = createBridge([english]);
+  assert.equal(test.bridge.installState(), "unavailable");
+  const outcomes = [];
+  test.bridge.promptInstall(outcome => outcomes.push(outcome));
+  assert.deepEqual(outcomes, ["unavailable"]);
+}
+
 console.log("Browser bridge tests: PASS");

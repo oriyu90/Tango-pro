@@ -68,6 +68,8 @@ X-Content-Type-Options: nosniff
 
 `index.html`、`sw.js`、`build-info.json`は`no-cache`、content-hash付きWasmはimmutableとする。Service Workerのactivate処理はCache Storageの旧Tango Web cacheだけを削除し、OPFS、localStorage、Room dataを削除しない。
 
+PWAインストール: manifest（192/512アイコン、standalone）とService Workerは既存資産。設定ダイアログの「アプリとしてインストール」は、`beforeinstallprompt`を捕捉できたChromium系、または`navigator.install()`（Chrome/Edge 158以降）がある環境でのみボタンを出す。Safariはどちらも無いため、共有メニューから「ホーム画面に追加」の案内文を表示する（apple-touch-iconとapple-mobile-web-app系metaは設定済み）。インストール済み（standalone表示）ではその旨を表示する。`navigator.storage.persist()`は起動時に要求し、結果を設定の保存先カードに表示する。
+
 ## studio-rizi側の検証
 
 bundleの同期先は `oriyu90/studio-rizi` の `website/projects/tango-pro/web/`（Tango proは studio-rizi のプロジェクト第1号で、Web版の正規オリジンは studio-rizi.pages.dev）。`main` へのpushでCloudflare Pagesへ自動デプロイされる。yukiorita側の同じパスは studio-rizi へ301リダイレクトする。
