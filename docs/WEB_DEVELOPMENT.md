@@ -18,7 +18,7 @@ Safari / Firefoxは機能検出で判定する（ブラウザ名では弾かな�
 
 - Safariはホーム画面に追加していないサイトのストレージを一定期間で削除する場合がある（ITP）。学習記録ZIPの書き出しを案内する。
 - iOS Safariの読み上げ・効果音はユーザー操作起点でないと再生されない場合がある。効果音はAudioContextを共有し、suspended時はresumeする。
-- 読み上げ（Web Speech API）はブラウザ／OSの音声に依存する。ChromeのGoogleネットワーク音声はChromeブランド版のみで、Thorium等のChromiumフォークには含まれない。Linuxではspeech-dispatcher（espeak-ng等）と `--enable-speech-dispatcher` が無いと音声が1つも無い場合がある。音声が無い・再生が始まらない場合は、無言で失敗せずアプリ内に通知する。
+- 読み上げ（Web Speech API）はブラウザ／OSの音声に依存する。ChromeのGoogleネットワーク音声はChromeブランド版のみで、Thorium等のChromiumフォークには含まれない。Linuxではspeech-dispatcher（espeak-ng等）と `--enable-speech-dispatcher` が無いと音声が1つも無い場合がある。音声が無い・再生が始まらない場合は、無言で失敗せずアプリ内に通知する（対象言語のvoiceが無い場合、onendのみでonstartが無い場合、speaking=trueのまま始まらない場合を含む）。設定画面の「読み上げ診断」でブラウザが公開する音声数・言語別voiceを確認でき、「読み上げテスト」で英語のテスト再生ができる。効果音（AudioContext）が鳴っても読み上げ音声があるとは限らない。
 - ZIP読込の展開はDecompressionStream（Safari 16.4以降 / Firefox 113以降）を使う。無い場合はエラー表示になる。
 - プライベートブラウズではOPFSやlocalStorageが使えず、起動できない・設定が保存されない場合がある。
 

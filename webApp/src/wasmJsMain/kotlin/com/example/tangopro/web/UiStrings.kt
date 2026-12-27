@@ -178,6 +178,9 @@ data class UiStrings(
     val genericFailure: String,
     val speechNoVoice: String,
     val speechFailed: String,
+    val speechDiagnostics: String,
+    val speechTest: String,
+    val speechRefresh: String,
 ) {
     fun filterLabelFor(id: String): String = when (id) {
         "unstudied" -> filterUnstudied
@@ -360,6 +363,9 @@ private val JaStrings = UiStrings(
     genericFailure = "処理に失敗しました。",
     speechNoVoice = "このブラウザでは読み上げ用の音声が見つかりません。OSの音声（言語パック）を追加するか、別のブラウザでお試しください。",
     speechFailed = "読み上げに失敗しました。ブラウザやOSの音声設定をご確認ください。",
+    speechDiagnostics = "読み上げ診断（ブラウザの音声）",
+    speechTest = "読み上げテスト（英語）",
+    speechRefresh = "音声情報を更新",
 )
 
 private val EnStrings = UiStrings(
@@ -518,6 +524,9 @@ private val EnStrings = UiStrings(
     genericFailure = "Something went wrong.",
     speechNoVoice = "No speech voice was found in this browser. Add an OS voice (language pack) or try another browser.",
     speechFailed = "Speech failed. Check your browser and OS speech settings.",
+    speechDiagnostics = "Speech diagnostics (browser voices)",
+    speechTest = "Speech test (English)",
+    speechRefresh = "Refresh voice info",
 )
 
 private val ZhStrings = UiStrings(
@@ -676,6 +685,9 @@ private val ZhStrings = UiStrings(
     genericFailure = "处理失败。",
     speechNoVoice = "此浏览器中未找到朗读音色。请添加操作系统音色（语言包），或换一个浏览器试试。",
     speechFailed = "朗读失败。请检查浏览器和操作系统的语音设置。",
+    speechDiagnostics = "朗读诊断（浏览器音色）",
+    speechTest = "朗读测试（英语）",
+    speechRefresh = "刷新音色信息",
 )
 
 private val FrStrings = UiStrings(
@@ -834,6 +846,9 @@ private val FrStrings = UiStrings(
     genericFailure = "Une erreur s'est produite.",
     speechNoVoice = "Aucune voix de synthèse trouvée dans ce navigateur. Ajoutez une voix du système (pack de langue) ou essayez un autre navigateur.",
     speechFailed = "Échec de la lecture vocale. Vérifiez les réglages vocaux du navigateur et du système.",
+    speechDiagnostics = "Diagnostic vocal (voix du navigateur)",
+    speechTest = "Test vocal (anglais)",
+    speechRefresh = "Actualiser les voix",
 )
 
 private val PtStrings = UiStrings(
@@ -992,4 +1007,7 @@ private val PtStrings = UiStrings(
     genericFailure = "Algo deu errado.",
     speechNoVoice = "Nenhuma voz de leitura foi encontrada neste navegador. Adicione uma voz do sistema (pacote de idioma) ou tente outro navegador.",
     speechFailed = "Falha na leitura em voz alta. Verifique as configurações de voz do navegador e do sistema.",
+    speechDiagnostics = "Diagnóstico de voz (vozes do navegador)",
+    speechTest = "Teste de voz (inglês)",
+    speechRefresh = "Atualizar vozes",
 )

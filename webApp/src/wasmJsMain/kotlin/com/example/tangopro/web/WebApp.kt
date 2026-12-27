@@ -861,6 +861,15 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                 Slider(state.textScale, state::setTextScale, Modifier.semantics { contentDescription = s.textSize((state.textScale * 100).toInt()) }, valueRange = 0.8f..1.4f, steps = 2)
                 Text(s.ttsVolume((state.ttsVolume * 100).toInt()), fontSize = 14.sp)
                 Slider(state.ttsVolume.toFloat(), { state.setTtsVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.ttsVolume((state.ttsVolume * 100).toInt()) })
+                LaunchedEffect(Unit) { state.refreshSpeechInfo() }
+                Text(s.speechDiagnostics, fontSize = 14.sp)
+                if (state.speechInfoText.isNotBlank()) {
+                    Text(state.speechInfoText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { state.testSpeech() }, colors = neutralOutlinedButtonColors()) { Text(s.speechTest) }
+                    OutlinedButton(onClick = { state.refreshSpeechInfo() }, colors = neutralOutlinedButtonColors()) { Text(s.speechRefresh) }
+                }
                 Text(s.soundVolume((state.soundVolume * 100).toInt()), fontSize = 14.sp)
                 Slider(state.soundVolume.toFloat(), { state.setSoundVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) })
             }

@@ -404,26 +404,52 @@ class WebAppState(
 
     fun stopStudy() { screen = WebScreen.DASHBOARD }
 
-    // Speech failures are surfaced once per session instead of failing
-    // silently on every question (e.g. browsers with no speech voice).
-    private var speechNoticeShown = false
+    // Speech failures are surfaced once per language per session instead
+    // of failing silently on every question (e.g. browsers with no voice).
+    private val speechNoticeShownFor = mutableSetOf<String>()
+
+    private fun reportSpeechStatus(language: String, status: String, always: Boolean = false) {
+        if (status.isEmpty()) return
+        if (!always && !speechNoticeShownFor.add(language)) return
+        notice = if (status == "no-voice" || status == "unsupported") {
+            strings.speechNoVoice
+        } else {
+            strings.speechFailed
+        }
+    }
 
     fun speakCurrent() {
         if (!ttsEnabled) return
         val question = questions.getOrNull(currentIndex) ?: return
         val group = selectedGroup ?: return
-        val language = if (question.directionForward) StudyLanguage.fromCode(group.language).speechTag else "ja-JP"
-        if (language != null) {
-            speak(question.questionText, language, ttsVolume) { status ->
-                if (status.isNotEmpty() && !speechNoticeShown) {
-                    speechNoticeShown = true
-                    notice = if (status == "no-voice" || status == "unsupported") {
-                        strings.speechNoVoice
-                    } else {
-                        strings.speechFailed
-                    }
-                }
-            }
+        // Before answering, read the question as shown. After answering,
+        // read the term in the group's language so pronunciation can be
+        // checked even in reverse (Japanese question) mode.
+        val (text, language) = if (checked) {
+            question.word.term to StudyLanguage.fromCode(group.language).speechTag
+        } else if (question.directionForward) {
+            question.questionText to StudyLanguage.fromCode(group.language).speechTag
+        } else {
+            question.questionText to "ja-JP"
+        }
+        if (language != null && text.isNotBlank()) {
+            speak(text, language, ttsVolume) { status -> reportSpeechStatus(language, status) }
+        }
+    }
+
+    // Settings diagnostics: which voices the browser exposes, plus an
+    // audible test that always reports failure.
+    var speechInfoText by mutableStateOf("")
+        private set
+
+    fun refreshSpeechInfo() {
+        speechInfoText = runCatching { speechInfo() }.getOrDefault("")
+    }
+
+    fun testSpeech() {
+        refreshSpeechInfo()
+        speak("Hello, this is a speech test.", "en-US", ttsVolume.coerceAtLeast(0.5)) { status ->
+            reportSpeechStatus("en-US", status, always = true)
         }
     }
 

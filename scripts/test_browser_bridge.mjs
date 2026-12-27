@@ -91,11 +91,21 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
 }
 
 {
+  // Voices exist but none matches: report no-voice instead of speaking
+  // with only a lang tag, which Chromium forks silently drop.
   const test = createBridge([japanese]);
-  test.bridge.speak("bonjour", "fr-FR", -1);
-  assert.equal(test.spoken[0].voice, null, "an unrelated voice must never be forced");
-  assert.equal(test.spoken[0].lang, "fr-FR");
-  assert.equal(test.spoken[0].volume, 0);
+  const statuses = [];
+  test.bridge.speak("bonjour", "fr-FR", -1, status => statuses.push(status));
+  assert.equal(test.spoken.length, 0, "an unrelated voice must never be forced");
+  assert.deepEqual(statuses, ["no-voice"]);
+}
+
+{
+  // A bare language code is canonicalized before voice matching.
+  const test = createBridge([english]);
+  test.bridge.speak("hello", "en", 0.5);
+  assert.equal(test.spoken[0].voice, english);
+  assert.equal(test.spoken[0].lang, "en-US");
 }
 
 {
@@ -124,9 +134,9 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
 
 {
   // Engine errors are reported instead of failing silently.
-  const test = createBridge([japanese]);
+  const test = createBridge([english]);
   const statuses = [];
-  test.bridge.speak("bonjour", "fr-FR", 0.5, status => statuses.push(status));
+  test.bridge.speak("hello", "en-US", 0.5, status => statuses.push(status));
   test.spoken[0].onerror({ error: "language-unavailable" });
   assert.deepEqual(statuses, ["no-voice"]);
 }
@@ -138,6 +148,37 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
   test.bridge.speak("hello", "en-US", 0.5, status => statuses.push(status));
   test.spoken[0].onerror({ error: "interrupted" });
   assert.deepEqual(statuses, [""]);
+}
+
+{
+  // End without start means nothing was spoken: report, do not succeed.
+  const test = createBridge([english]);
+  const statuses = [];
+  test.bridge.speak("hello", "en-US", 0.5, status => statuses.push(status));
+  test.spoken[0].onend();
+  assert.deepEqual(statuses, ["not-started"]);
+}
+
+{
+  // speaking=true with no start event (silent engine) still reports.
+  const test = createBridge([english]);
+  test.speechSynthesis.speak = utterance => {
+    test.spoken.push(utterance);
+    test.speechSynthesis.speaking = true;
+  };
+  const statuses = [];
+  test.bridge.speak("hello", "en-US", 0.5, status => statuses.push(status));
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.deepEqual(statuses, ["not-started"]);
+  assert.equal(test.speechSynthesis.cancelCount, 1, "stuck utterance should be cancelled");
+}
+
+{
+  const test = createBridge([japanese, english]);
+  const info = test.bridge.speechInfo();
+  assert.match(info, /voices: 2/);
+  assert.match(info, /en-US: English \(en-US\)/);
+  assert.match(info, /fr-FR: —/);
 }
 
 console.log("Browser bridge tests: PASS");

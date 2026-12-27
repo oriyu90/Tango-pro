@@ -53,6 +53,10 @@ external fun openExternalWebsite(url: String)
 external fun speak(text: String, language: String, volume: Double, callback: (String) -> Unit)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.speechInfo()")
+external fun speechInfo(): String
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(correct, volume) => window.tangoProBridge.playTone(correct, volume)")
 external fun playTone(correct: Boolean, volume: Double)
 

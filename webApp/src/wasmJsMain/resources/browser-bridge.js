@@ -9,6 +9,14 @@
     .replace(/_/g, "-")
     .toLowerCase();
 
+  // Bare codes ("en") become the locale the app speaks ("en-US") so voice
+  // matching and utterance.lang never depend on the caller's format.
+  const canonicalSpeechLanguage = value => {
+    const tag = normalizeLanguageTag(value);
+    const bare = { en: "en-US", ja: "ja-JP", zh: "zh-CN", fr: "fr-FR", pt: "pt-BR" };
+    return bare[tag] || String(value || "").trim();
+  };
+
   const selectSpeechVoice = (voices, requestedLanguage) => {
     const requested = normalizeLanguageTag(requestedLanguage);
     const requestedBase = requested.split("-")[0];
@@ -39,6 +47,12 @@
     if (requestId !== speechRequestId) return;
     const voices = synth.getVoices();
     const voice = selectSpeechVoice(voices, language);
+    // Voices exist but none matches the requested language: speaking with
+    // only utterance.lang set is silently dropped (or read in the wrong
+    // language) by Chromium forks without network voices. Report instead.
+    // An empty voice list still tries, since some browsers speak by lang
+    // alone without ever listing voices.
+    if (voices.length && !voice) { report?.("no-voice"); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = voice?.lang || language;
     if (voice) utterance.voice = voice;
@@ -56,7 +70,8 @@
       report?.(status);
     };
     utterance.onstart = () => { started = true; settle(""); };
-    utterance.onend = () => settle("");
+    // An end without a start means nothing was actually spoken.
+    utterance.onend = () => settle(started ? "" : (voice ? "not-started" : "no-voice"));
     utterance.onerror = event => {
       const error = String(event?.error || "");
       // Our own cancel() of a previous utterance is not a failure.
@@ -67,11 +82,14 @@
     // Some engines (e.g. Chromium forks without Google network voices and
     // without an OS speech service) accept the utterance and then never
     // speak, firing no event at all. Surface that instead of failing mute.
+    // Note: synth.speaking is true on some engines even when no audio is
+    // produced, so it must not suppress this check.
     const watchdog = setTimeout(() => {
-      if (!started && !synth.speaking) {
-        settle(voices.length && voice ? "not-started" : "no-voice");
+      if (!started) {
+        try { synth.cancel(); } catch { /* already idle */ }
+        settle(voice ? "not-started" : "no-voice");
       }
-    }, 2000);
+    }, 3000);
 
     // Chromium can silently drop an utterance queued in the same tick as
     // cancel(), so only cancel when something is actually queued, and give
@@ -328,8 +346,8 @@
     speak(text, language, volume, report) {
       const synth = window.speechSynthesis;
       const normalizedText = String(text || "").trim();
-      const normalizedLanguage = String(language || "").trim();
-      if (!normalizedText || !normalizedLanguage) return;
+      const normalizedLanguage = canonicalSpeechLanguage(language);
+      if (!normalizedText || !normalizedLanguage) { report?.("error:empty"); return; }
       if (!synth || typeof SpeechSynthesisUtterance !== "function") {
         report?.("unsupported");
         return;
@@ -345,6 +363,23 @@
       } else {
         waitForVoicesAndSpeak(synth, normalizedText, normalizedLanguage, volume, requestId, report);
       }
+    },
+    // Human-readable diagnostics for the settings screen: how many voices
+    // the browser exposes and which voice each study language would use.
+    speechInfo() {
+      const synth = window.speechSynthesis;
+      if (!synth || typeof SpeechSynthesisUtterance !== "function") {
+        return "speechSynthesis: unsupported";
+      }
+      const voices = synth.getVoices() || [];
+      const lines = [`voices: ${voices.length}`];
+      for (const language of ["en-US", "ja-JP", "zh-CN", "fr-FR", "pt-BR"]) {
+        const voice = selectSpeechVoice(voices, language);
+        lines.push(`${language}: ${voice ? `${voice.name} (${voice.lang})` : "—"}`);
+      }
+      const languages = [...new Set(voices.map(voice => voice.lang).filter(Boolean))].sort();
+      if (languages.length) lines.push(`langs: ${languages.slice(0, 24).join(", ")}${languages.length > 24 ? ", …" : ""}`);
+      return lines.join("\n");
     },
     playTone(correct, volume) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
