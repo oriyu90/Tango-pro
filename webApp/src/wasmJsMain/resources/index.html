@@ -11,7 +11,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-512.png">
   <style>
-    html,body{width:100%;height:100%;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none;background:#fafafa;color:#09090b}
+    /* Fixed, non-scrolling viewport: Android Chrome collapses its URL bar
+       on scroll, which resizes a 100dvh canvas mid-gesture and shifts tap
+       coordinates away from the drawn controls. Pinning the body and
+       handing every touch to the canvas (touch-action:none) keeps the
+       Compose surface and its hit testing in the same coordinate space;
+       all scrolling happens inside the app. */
+    html,body{position:fixed;inset:0;width:100%;height:100%;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none;background:#fafafa;color:#09090b}
+    canvas{display:block;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;outline:none}
     body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
     #loading{display:grid;place-items:center;height:100%;padding:24px;text-align:center;line-height:1.7}
     #loading .brand{font-size:28px;font-weight:800;letter-spacing:-.02em}

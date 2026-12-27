@@ -3,7 +3,7 @@ package com.example.tangopro.web
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -254,7 +255,12 @@ fun DatabaseLockedScreen() {
     TangoTheme(darkTheme = prefersDarkTheme()) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(PageGutter), Alignment.Center) {
             OutlinedCard(Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()) {
-                Column(Modifier.padding(24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    Arrangement.spacedBy(10.dp),
+                    Alignment.CenterHorizontally,
+                ) {
                     Text(s.lockedTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         s.lockedMessage,
@@ -319,9 +325,16 @@ private fun BusyOverlay(label: String) {
     Box(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f))
-            // Consume all pointer input so buttons underneath cannot be
-            // pressed while work is in progress (double execution guard).
-            .pointerInput(Unit) { detectTapGestures { } },
+            // Consume every pointer change (tap, drag, scroll) so the
+            // screen underneath cannot be operated while work is in
+            // progress (double execution guard).
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Card(shape = MaterialTheme.shapes.large) {
@@ -357,13 +370,22 @@ private fun SetupScreen(state: WebAppState) {
         )
     }
     val visibleCatalog = catalog.filter { selectedTab == null || it.language == selectedTab }
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      val compactHeight = maxHeight < 520.dp
+      Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().fillMaxHeight()
+                .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = PageGutter, vertical = PageGutter),
             Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+            Column(
+                // Short windows: the outer column scrolls as a whole, so
+                // the inner list must not nest a second vertical scroll.
+                if (compactHeight) Modifier
+                else Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(12.dp),
+            ) {
                 Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(if (state.setupFromSettings) s.manageBundledWordbooks else s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -405,6 +427,7 @@ private fun SetupScreen(state: WebAppState) {
                             FilterChip(
                                 selected = selectedTab == null,
                                 onClick = { selectedTab = null },
+                                modifier = Modifier.heightIn(min = 40.dp),
                                 label = { Text(s.setupAllLanguages) },
                                 colors = chipColors(),
                             )
@@ -417,6 +440,7 @@ private fun SetupScreen(state: WebAppState) {
                                 FilterChip(
                                     selected = selectedTab == language,
                                     onClick = { selectedTab = language },
+                                    modifier = Modifier.heightIn(min = 40.dp),
                                     label = {
                                         Text(
                                             "${UiLanguage.entries.firstOrNull { it.code == language }?.nativeName ?: language.uppercase()} $chosen/${inLanguage.size}",
@@ -429,12 +453,14 @@ private fun SetupScreen(state: WebAppState) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
                                 onClick = { state.selectAllSetup(selectedTab) },
+                                modifier = Modifier.heightIn(min = ControlHeight),
                                 colors = neutralTextButtonColors(),
                             ) {
                                 Text(s.setupSelectAll)
                             }
                             TextButton(
                                 onClick = { state.selectNoneSetup(selectedTab) },
+                                modifier = Modifier.heightIn(min = ControlHeight),
                                 colors = neutralTextButtonColors(),
                             ) {
                                 Text(s.setupSelectNone)
@@ -449,18 +475,23 @@ private fun SetupScreen(state: WebAppState) {
                             val checked = alreadyAdded || (!nameConflict && spec.id in state.setupSelectedIds)
                             Row(
                                 Modifier.fillMaxWidth()
+                                    .heightIn(min = 52.dp)
                                     .clip(MaterialTheme.shapes.small)
-                                    .clickable(enabled = !locked) {
-                                        state.toggleSetupSelection(spec.id, !checked)
+                                    .toggleable(
+                                        value = checked,
+                                        enabled = !locked,
+                                        role = Role.Checkbox,
+                                    ) { value ->
+                                        state.toggleSetupSelection(spec.id, value)
                                     }
-                                    .padding(vertical = 2.dp),
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = if (locked) null else { value ->
-                                        state.toggleSetupSelection(spec.id, value)
-                                    },
+                                    // The row owns the toggle; a second
+                                    // nested target double-toggles on touch.
+                                    onCheckedChange = null,
                                     modifier = Modifier.semantics {
                                         contentDescription = s.selectGroup(spec.displayName)
                                     },
@@ -538,6 +569,7 @@ private fun SetupScreen(state: WebAppState) {
                 colors = neutralTextButtonColors(),
             ) { Text(if (state.setupFromSettings) s.setupBack else s.setupSkip) }
         }
+      }
     }
 }
 
@@ -574,6 +606,7 @@ private fun BundledWordbooksDialog(state: WebAppState, dismiss: () -> Unit) {
                         Text(spec.displayName, Modifier.weight(1f), fontSize = 14.sp)
                         TextButton(
                             onClick = { state.addBundledGroup(spec.id) },
+                            modifier = Modifier.heightIn(min = ControlHeight),
                             colors = neutralTextButtonColors(),
                         ) { Text(s.add) }
                     }
@@ -614,6 +647,7 @@ private fun Dashboard(state: WebAppState) {
                         Text("Tango pro", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         OutlinedButton(
                             onClick = { showGroups = !showGroups },
+                            modifier = Modifier.heightIn(min = ControlHeight),
                             colors = neutralOutlinedButtonColors(),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) { Text(if (showGroups) s.close else s.wordbooks) }
@@ -652,7 +686,11 @@ private fun GroupRail(
             } else {
                 Text(s.wordbooks, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            TextButton(onClick = state::importCsv, colors = neutralTextButtonColors()) { Text(s.addCsv) }
+            TextButton(
+                onClick = state::importCsv,
+                modifier = Modifier.heightIn(min = ControlHeight),
+                colors = neutralTextButtonColors(),
+            ) { Text(s.addCsv) }
         }
         Spacer(Modifier.height(12.dp))
         // weight(1f) bounds the list so it scrolls inside the rail instead of
@@ -825,8 +863,16 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { showGroupEdit = true }, colors = neutralTextButtonColors()) { Text(s.edit) }
-                TextButton(onClick = { showSettings = true }, colors = neutralTextButtonColors()) { Text(s.settings) }
+                TextButton(
+                    onClick = { showGroupEdit = true },
+                    modifier = Modifier.heightIn(min = ControlHeight),
+                    colors = neutralTextButtonColors(),
+                ) { Text(s.edit) }
+                TextButton(
+                    onClick = { showSettings = true },
+                    modifier = Modifier.heightIn(min = ControlHeight),
+                    colors = neutralTextButtonColors(),
+                ) { Text(s.settings) }
             }
             if (state.simpleMode) {
                 SimpleProgressCard(state)
@@ -1023,10 +1069,17 @@ private fun StudyOptions(state: WebAppState) {
                     FilterChip(state.quizCount == count, { state.setQuizCount(count) }, { Text(if (count == 100_000) s.allQuestions else "$count") }, colors = chipColors())
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .toggleable(value = state.useRange, role = Role.Checkbox) {
+                        state.setUseRange(it)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Checkbox(
                     checked = state.useRange,
-                    onCheckedChange = state::setUseRange,
+                    onCheckedChange = null,
                     modifier = Modifier.semantics { contentDescription = s.useRange },
                 )
                 Text(s.useRange, fontSize = 14.sp)
@@ -1066,8 +1119,18 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
                 Text(selected, Modifier.weight(1f), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("▼", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded, { expanded = false }, modifier = Modifier.widthIn(min = 240.dp)) {
-                options.forEach { (id, text) -> DropdownMenuItem({ Text(text) }, { onSelect(id); expanded = false }) }
+            DropdownMenu(
+                expanded,
+                { expanded = false },
+                modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
+            ) {
+                options.forEach { (id, text) ->
+                    DropdownMenuItem(
+                        { Text(text) },
+                        { onSelect(id); expanded = false },
+                        modifier = Modifier.heightIn(min = ControlHeight),
+                    )
+                }
             }
         }
     }
@@ -1100,7 +1163,10 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
         title = { Text(s.settingsTitle) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(10.dp),
+            ) {
                 Text(s.theme, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -1197,12 +1263,17 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 Text(s.combineInstruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.groups.forEach { group ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        selected = if (group.id in selected) selected - group.id else selected + group.id
-                    }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(value = group.id in selected, role = Role.Checkbox) { checked ->
+                                selected = if (checked) selected + group.id else selected - group.id
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Checkbox(
                             checked = group.id in selected,
-                            onCheckedChange = { checked -> selected = if (checked) selected + group.id else selected - group.id },
+                            onCheckedChange = null,
                             modifier = Modifier.semantics { contentDescription = s.selectGroup(group.name) },
                         )
                         Text(group.name, Modifier.weight(1f), fontSize = 14.sp)
@@ -1217,11 +1288,18 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
 
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, s: UiStrings) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(label, fontSize = 14.sp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(value = checked, role = Role.Switch) { onChange(it) }
+            .padding(horizontal = 4.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             modifier = Modifier.semantics {
                 contentDescription = label
                 stateDescription = if (checked) s.on else s.off
@@ -1272,7 +1350,11 @@ private fun WordEditor(state: WebAppState) {
                 Arrangement.spacedBy(10.dp),
                 Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = state::showDashboard, colors = neutralOutlinedButtonColors()) { Text(s.back) }
+                OutlinedButton(
+                    onClick = state::showDashboard,
+                    modifier = Modifier.heightIn(min = ControlHeight),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(s.back) }
                 Column(Modifier.weight(1f)) {
                     Text(state.selectedGroup?.name.orEmpty(), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.wordsCount(state.words.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1291,14 +1373,31 @@ private fun WordEditor(state: WebAppState) {
                             Arrangement.spacedBy(12.dp),
                             Alignment.CenterVertically,
                         ) {
-                            Text(word.term, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            Text(word.meaning, Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                word.term,
+                                Modifier.weight(1f),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                word.meaning,
+                                Modifier.weight(1.2f),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (word.tag.isNotBlank()) {
                                 Text(
                                     word.tag,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
+                                        .widthIn(max = 84.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1325,7 +1424,11 @@ private fun MistakesScreen(state: WebAppState) {
                 Arrangement.spacedBy(10.dp),
                 Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = state::showDashboard, colors = neutralOutlinedButtonColors()) { Text(s.back) }
+                OutlinedButton(
+                    onClick = state::showDashboard,
+                    modifier = Modifier.heightIn(min = ControlHeight),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text(s.back) }
                 Column(Modifier.weight(1f)) {
                     Text(s.mistakesTitle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -1394,14 +1497,31 @@ private fun MistakesScreen(state: WebAppState) {
                                 Arrangement.spacedBy(3.dp),
                             ) {
                                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                                    Text(word.term, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                    Text(word.meaning, Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        word.term,
+                                        Modifier.weight(1f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        word.meaning,
+                                        Modifier.weight(1.2f),
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                     if (word.tag.isNotBlank()) {
                                         Text(
                                             word.tag,
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier
+                                                .widthIn(max = 84.dp)
                                                 .clip(RoundedCornerShape(999.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                                 .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1435,31 +1555,66 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("▶ ${s.listenAll}") }
         } else {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = state::previousMistake,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    colors = neutralOutlinedButtonColors(),
-                ) { Text("⏮ ${s.previousWord}", maxLines = 1) }
-                Button(
-                    onClick = state::toggleMistakesPlaylistPause,
-                    modifier = Modifier.weight(1.2f).height(48.dp),
-                ) {
-                    Text(
-                        if (state.mistakesPlaylistPaused) "▶ ${s.resumePlayback}" else "⏸ ${s.pausePlayback}",
-                        maxLines = 1,
-                    )
+            // Four labelled buttons clip on narrow phones (and in long
+            // UI languages); wrap to two rows below 520dp.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val narrow = maxWidth < 520.dp
+                @Composable
+                fun Previous(modifier: Modifier) {
+                    OutlinedButton(
+                        onClick = state::previousMistake,
+                        modifier = modifier.height(48.dp),
+                        colors = neutralOutlinedButtonColors(),
+                    ) { Text("⏮ ${s.previousWord}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                OutlinedButton(
-                    onClick = state::nextMistake,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    colors = neutralOutlinedButtonColors(),
-                ) { Text("${s.nextWord} ⏭", maxLines = 1) }
-                OutlinedButton(
-                    onClick = state::stopMistakesPlaylist,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    colors = neutralOutlinedButtonColors(),
-                ) { Text("⏹ ${s.stop}", maxLines = 1) }
+                @Composable
+                fun PauseResume(modifier: Modifier) {
+                    Button(
+                        onClick = state::toggleMistakesPlaylistPause,
+                        modifier = modifier.height(48.dp),
+                    ) {
+                        Text(
+                            if (state.mistakesPlaylistPaused) "▶ ${s.resumePlayback}" else "⏸ ${s.pausePlayback}",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                @Composable
+                fun Next(modifier: Modifier) {
+                    OutlinedButton(
+                        onClick = state::nextMistake,
+                        modifier = modifier.height(48.dp),
+                        colors = neutralOutlinedButtonColors(),
+                    ) { Text("${s.nextWord} ⏭", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                @Composable
+                fun Stop(modifier: Modifier) {
+                    OutlinedButton(
+                        onClick = state::stopMistakesPlaylist,
+                        modifier = modifier.height(48.dp),
+                        colors = neutralOutlinedButtonColors(),
+                    ) { Text("⏹ ${s.stop}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                if (narrow) {
+                    Column(Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                            Previous(Modifier.weight(1f))
+                            PauseResume(Modifier.weight(1.2f))
+                        }
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                            Next(Modifier.weight(1f))
+                            Stop(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Previous(Modifier.weight(1f))
+                        PauseResume(Modifier.weight(1.2f))
+                        Next(Modifier.weight(1f))
+                        Stop(Modifier.weight(1f))
+                    }
+                }
             }
             Text(
                 "${(state.mistakesPlayingIndex + 1).coerceAtLeast(1)} / $total",
@@ -1532,7 +1687,11 @@ private fun StudyScreen(state: WebAppState) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(s.scoreLabel(state.score), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary)
-                    TextButton(onClick = state::stopStudy, colors = neutralTextButtonColors()) {
+                    TextButton(
+                        onClick = state::stopStudy,
+                        modifier = Modifier.heightIn(min = ControlHeight),
+                        colors = neutralTextButtonColors(),
+                    ) {
                         Text(s.stop, color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -1803,9 +1962,17 @@ private fun NextQuestionButton(state: WebAppState) {
 @Composable
 private fun SummaryScreen(state: WebAppState) {
     val s = state.strings
-    Box(Modifier.fillMaxSize().padding(PageGutter), Alignment.Center) {
-        OutlinedCard(Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()) {
-            Column(Modifier.padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(PageGutter)) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) {
+        OutlinedCard(
+            Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()
+                .heightIn(max = maxHeight),
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterHorizontally,
+            ) {
                 Text(s.summaryTitle, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Text("${state.score} / ${state.questions.size}", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
@@ -1821,6 +1988,7 @@ private fun SummaryScreen(state: WebAppState) {
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.toDashboard) }
             }
+        }
         }
     }
 }
