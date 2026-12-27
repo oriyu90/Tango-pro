@@ -44,5 +44,8 @@ object BundledGroupCatalog {
         BundledGroupSpec("french_lv1_words", "french_lv1_words.csv", "フランス語入門単語", "fr", listOf("フランス語基本単語 Lv.1")),
         BundledGroupSpec("french_lv2_words", "french_lv2_words.csv", "フランス語初級単語", "fr", listOf("フランス語基本単語 Lv.2")),
         BundledGroupSpec("french_lv3_words", "french_lv3_words.csv", "フランス語中級単語", "fr", listOf("フランス語基本単語 Lv.3")),
+        BundledGroupSpec("portuguese_intro_words", "portuguese_intro_words.csv", "ポルトガル語入門単語", "pt"),
+        BundledGroupSpec("portuguese_beginner_words", "portuguese_beginner_words.csv", "ポルトガル語初級単語", "pt"),
+        BundledGroupSpec("portuguese_intermediate_words", "portuguese_intermediate_words.csv", "ポルトガル語中級単語", "pt"),
     )
 }

@@ -75,12 +75,12 @@ MainActivity
 
 ### Android / Web共有境界
 
-ADR 0002に基づき、`shared` KMP moduleでplatform-neutralなmodel、学習状態・周回・出題条件・4択生成・回答正規化、逐次CSV codec、組み込みcatalog（Web 20冊）をAndroidとWebで共有する。既存Android Room 2 entity / DAO / migrationは変更せず、Webは`webApp`内のRoom 3 entity / DAOを使用する。Androidの既存`AnswerNormalizer`はshared実装へ委譲し、段階的共通化が実際のAndroid buildで検証される状態を維持する。
+ADR 0002に基づき、`shared` KMP moduleでplatform-neutralなmodel、学習状態・周回・出題条件・4択生成・回答正規化、逐次CSV codec、組み込みcatalog（Web 23冊）をAndroidとWebで共有する。既存Android Room 2 entity / DAO / migrationは変更せず、Webは`webApp`内のRoom 3 entity / DAOを使用する。Androidの既存`AnswerNormalizer`はshared実装へ委譲し、段階的共通化が実際のAndroid buildで検証される状態を維持する。
 
 Web固有層は次の責務を持つ。
 
 - `WebAppState` / `WebApp`: Compose UI、単語帳別出題設定、session状態
-- `WebRepository`: Room 3 transaction、Flow、20冊投入、CSV、成績更新、archive merge
+- `WebRepository`: Room 3 transaction、Flow、23冊投入、CSV、成績更新、archive merge
 - `WebArchiveService`: format version 1、path / entry / hash / row / language検証
 - `BrowserPlatform` / `browser-bridge.js`: picker、download / share、Web Speech、Web Audio、Web Locks、永続storage要求
 - `sqliteWasmWorker`: AndroidX `WebWorkerSQLiteDriver`とSQLite Wasm OPFS VFSのprotocol adapter
@@ -200,10 +200,13 @@ CSVの公開仕様は [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) を参照する�
 | french_lv1_words | french_lv1_words.csv | フランス語入門単語 |
 | french_lv2_words | french_lv2_words.csv | フランス語初級単語 |
 | french_lv3_words | french_lv3_words.csv | フランス語中級単語 |
+| portuguese_intro_words | portuguese_intro_words.csv | ポルトガル語入門単語 |
+| portuguese_beginner_words | portuguese_beginner_words.csv | ポルトガル語初級単語 |
+| portuguese_intermediate_words | portuguese_intermediate_words.csv | ポルトガル語中級単語 |
 
 標準単語帳の命名ルール（2026-12-27決定）: 英語は試験対策のためレベル付き（`Lv.<n><段階>英単語/英熟語`）、その他の言語は「言語名＋入門単語／初級単語／中級単語／上級単語／発展単語」とする。このルールで中国語・フランス語の表示名を変更した（旧名はcatalogの `legacyNames` に保持）。既存ユーザーが旧名で投入済みの単語帳は改名せず、旧名でも同一の標準冊として判定するため、セットアップ再表示・重複投入は起きない。学習記録ZIPの完全一致判定は単語帳名を含まないため影響はない。Android / macOSのcatalog表示名（中国語基本単語）は現時点で変更しておらず、次回リリース時に揃えるか判断する。
 
-フランス語3冊は現時点でWeb版catalogだけに追加し、Android / macOSのcatalogと投入挙動は変更しない（CSV資産自体は共通assetsに置く）。Web版は初回だけでなく、未判定の標準冊が追加された既存ユーザーにもセットアップ画面を1回表示する。完了・スキップ時に全catalogへ判定マーカーを記録するため、次にcatalogが増えるまで再表示しない。既存・自作単語帳は削除・上書き・改名せず、同名の自作単語帳がある標準冊は投入しない。Androidは安定IDごとのSharedPreferencesキーで冊子単位の投入完了を記録する。macOSは `bundledCatalogVersion = 2` を保存し、旧 `bundledImportCompleted` は世代1として解釈する。v2移行では既存単語帳を削除せず、新しい表示名が未登録の標準冊子だけを追加する。世代2の完了後にユーザーが削除した標準単語帳は再生成しない。
+フランス語3冊とポルトガル語3冊は現時点でWeb版catalogだけに追加し、Android / macOSのcatalogと投入挙動は変更しない（CSV資産自体は共通assetsに置く）。Web版は初回だけでなく、未判定の標準冊が追加された既存ユーザーにもセットアップ画面を1回表示する。完了・スキップ時に全catalogへ判定マーカーを記録するため、次にcatalogが増えるまで再表示しない。既存・自作単語帳は削除・上書き・改名せず、同名の自作単語帳がある標準冊は投入しない。2026-12-27にフランス語3冊のCSV内容を監査済み版へ差し替え（入門1000語・初級1000語・中級1061語）、ポルトガル語入門1000語・初級1000語・中級414語を追加した。フランス語は安定IDと表示名を維持するため、投入済みの既存単語帳は上書きされず、新規投入・管理画面からの追加時に新内容が使われる。ポルトガル語は新規IDのため既存ユーザーへセットアップが1回表示される。Androidは安定IDごとのSharedPreferencesキーで冊子単位の投入完了を記録する。macOSは `bundledCatalogVersion = 2` を保存し、旧 `bundledImportCompleted` は世代1として解釈する。v2移行では既存単語帳を削除せず、新しい表示名が未登録の標準冊子だけを追加する。世代2の完了後にユーザーが削除した標準単語帳は再生成しない。
 
 ## 8. 複数レコード操作
 
