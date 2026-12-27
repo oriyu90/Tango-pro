@@ -342,6 +342,21 @@ private fun SetupScreen(state: WebAppState) {
     val s = state.strings
     val presentNames = state.groups.map { it.name }.toSet()
     val catalog = com.example.tangopro.domain.BundledGroupCatalog.all
+    // Language tabs: fixed order for known languages, then any others
+    // in catalog order. Selection lives in state, so switching tabs
+    // keeps every check. Start on the first language that has a
+    // pre-checked (pending) book, e.g. a newly added French set.
+    val languages = (listOf("en", "zh", "fr", "pt") + catalog.map { it.language })
+        .distinct()
+        .filter { language -> catalog.any { it.language == language } }
+    var selectedTab by remember {
+        mutableStateOf<String?>(
+            languages.firstOrNull { language ->
+                catalog.any { it.language == language && it.id in state.setupSelectedIds }
+            } ?: languages.firstOrNull(),
+        )
+    }
+    val visibleCatalog = catalog.filter { selectedTab == null || it.language == selectedTab }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().fillMaxHeight()
@@ -352,7 +367,11 @@ private fun SetupScreen(state: WebAppState) {
                 Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (state.setupIsReturning) s.setupUpdateWelcome else s.setupWelcome,
+                    when {
+                        state.setupFromSettings -> s.setupManageWelcome
+                        state.setupIsReturning -> s.setupUpdateWelcome
+                        else -> s.setupWelcome
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                 )
@@ -379,15 +398,49 @@ private fun SetupScreen(state: WebAppState) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = selectedTab == null,
+                                onClick = { selectedTab = null },
+                                label = { Text(s.setupAllLanguages) },
+                                colors = chipColors(),
+                            )
+                            languages.forEach { language ->
+                                val inLanguage = catalog.filter { it.language == language }
+                                val chosen = inLanguage.count {
+                                    it.id in state.setupAddedIds ||
+                                        (it.id in state.setupSelectedIds && it.displayName !in presentNames)
+                                }
+                                FilterChip(
+                                    selected = selectedTab == language,
+                                    onClick = { selectedTab = language },
+                                    label = {
+                                        Text(
+                                            "${UiLanguage.entries.firstOrNull { it.code == language }?.nativeName ?: language.uppercase()} $chosen/${inLanguage.size}",
+                                        )
+                                    },
+                                    colors = chipColors(),
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = state::selectAllSetup, colors = neutralTextButtonColors()) {
+                            TextButton(
+                                onClick = { state.selectAllSetup(selectedTab) },
+                                colors = neutralTextButtonColors(),
+                            ) {
                                 Text(s.setupSelectAll)
                             }
-                            TextButton(onClick = state::selectNoneSetup, colors = neutralTextButtonColors()) {
+                            TextButton(
+                                onClick = { state.selectNoneSetup(selectedTab) },
+                                colors = neutralTextButtonColors(),
+                            ) {
                                 Text(s.setupSelectNone)
                             }
                         }
-                        catalog.forEach { spec ->
+                        visibleCatalog.forEach { spec ->
                             val alreadyAdded = spec.id in state.setupAddedIds
                             // A same-name user book wins: show it as a
                             // name conflict and never replace it.
@@ -468,12 +521,22 @@ private fun SetupScreen(state: WebAppState) {
                 onClick = state::completeSetup,
                 modifier = Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
                 shape = MaterialTheme.shapes.medium,
-            ) { Text(s.setupStart, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            ) {
+                Text(
+                    if (state.setupFromSettings) s.setupApply else s.setupStart,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
+            }
             TextButton(
-                onClick = state::skipSetup,
+                onClick = if (state.setupFromSettings) {
+                    state::closeSetupFromSettings
+                } else {
+                    state::skipSetup
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
                 colors = neutralTextButtonColors(),
-            ) { Text(s.setupSkip) }
+            ) { Text(if (state.setupFromSettings) s.setupBack else s.setupSkip) }
         }
     }
 }
@@ -1032,7 +1095,6 @@ private fun StorageCard(state: WebAppState) {
 @Composable
 private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
     val s = state.strings
-    var showBundled by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
@@ -1085,14 +1147,16 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                 Slider(state.soundVolume.toFloat(), { state.setSoundVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) })
                 Text(s.bundledWordbooks, fontSize = 14.sp)
                 OutlinedButton(
-                    onClick = { showBundled = true },
+                    onClick = {
+                        dismiss()
+                        state.openSetupFromSettings()
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.addBundledWordbooks) }
             }
         },
     )
-    if (showBundled) BundledWordbooksDialog(state) { showBundled = false }
 }
 
 @Composable

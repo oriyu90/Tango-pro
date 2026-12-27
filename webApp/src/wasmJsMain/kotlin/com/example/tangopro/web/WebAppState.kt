@@ -66,6 +66,10 @@ class WebAppState(
         private set
     var setupIsReturning by mutableStateOf(false)
         private set
+    // True when the setup screen was opened manually from Settings
+    // instead of being shown automatically at launch.
+    var setupFromSettings by mutableStateOf(false)
+        private set
 
     var directionForward by mutableStateOf(settingBoolean("directionForward", true))
         private set
@@ -196,15 +200,50 @@ class WebAppState(
         setupSelectedIds = if (selected) setupSelectedIds + specId else setupSelectedIds - specId
     }
 
-    fun selectAllSetup() {
-        setupSelectedIds = com.example.tangopro.domain.BundledGroupCatalog.all
+    // Select-all / select-none apply to the visible language tab
+    // (language == null means the "all languages" tab).
+    fun selectAllSetup(language: String? = null) {
+        val tabIds = com.example.tangopro.domain.BundledGroupCatalog.all
+            .filter { language == null || it.language == language }
             .map { it.id }
             .filter { it !in setupAddedIds && it !in setupNameConflictIds }
             .toSet()
+        setupSelectedIds = setupSelectedIds + tabIds
     }
 
-    fun selectNoneSetup() {
+    fun selectNoneSetup(language: String? = null) {
+        val tabIds = com.example.tangopro.domain.BundledGroupCatalog.all
+            .filter { language == null || it.language == language }
+            .map { it.id }
+            .toSet()
+        setupSelectedIds = setupSelectedIds - tabIds
+    }
+
+    // Open the standard-wordbook setup screen from Settings at any
+    // time. Nothing is pre-checked, so applying only adds books the
+    // user explicitly checked; already-added books stay locked and
+    // same-name user books keep precedence.
+    fun openSetupFromSettings() {
+        scope.launch {
+            runBusy(strings.preparingDatabase) {
+                val info = repository.setupInfo()
+                setupSelectedIds = emptySet()
+                setupAddedIds = info.addedBundledIds
+                setupNameConflictIds = info.nameConflictBundledIds
+                setupIsReturning = true
+                setupFromSettings = true
+                screen = WebScreen.SETUP
+            }
+        }
+    }
+
+    // Leave a manually opened setup screen without deciding anything:
+    // no markers are written, so an undecided catalog addition still
+    // shows setup automatically on the next launch.
+    fun closeSetupFromSettings() {
         setupSelectedIds = emptySet()
+        setupFromSettings = false
+        screen = WebScreen.DASHBOARD
     }
 
     fun completeSetup() {
@@ -216,6 +255,7 @@ class WebAppState(
                         bootstrapProgress = strings.setupPreparing(completed, total)
                     },
                 )
+                setupFromSettings = false
                 screen = WebScreen.DASHBOARD
             }
         }
