@@ -42,6 +42,8 @@ const createBridge = initialVoices => {
     addEventListener: () => {},
     setTimeout,
     clearTimeout,
+    setInterval,
+    clearInterval,
     URL,
     Blob,
     File: class File extends Blob {},
@@ -179,6 +181,50 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
   assert.match(info, /voices: 2/);
   assert.match(info, /en-US: English \(en-US\)/);
   assert.match(info, /fr-FR: —/);
+}
+
+{
+  // speakAndWait reports completion only after the utterance ends.
+  const test = createBridge([english, japanese]);
+  const statuses = [];
+  test.bridge.speakAndWait("hello", "en-US", 0.5, status => statuses.push(status));
+  assert.equal(test.spoken.length, 1);
+  test.spoken[0].onstart();
+  assert.deepEqual(statuses, [], "start alone must not complete speakAndWait");
+  test.spoken[0].onend();
+  assert.deepEqual(statuses, [""]);
+}
+
+{
+  // speakAndWait surfaces missing voices and cancellation.
+  const test = createBridge([japanese]);
+  const statuses = [];
+  test.bridge.speakAndWait("bonjour", "fr-FR", 0.5, status => statuses.push(status));
+  assert.deepEqual(statuses, ["no-voice"]);
+
+  const test2 = createBridge([english]);
+  const statuses2 = [];
+  test2.bridge.speakAndWait("hello", "en-US", 0.5, status => statuses2.push(status));
+  test2.spoken[0].onstart();
+  test2.bridge.stopSpeech();
+  assert.equal(test2.speechSynthesis.cancelCount, 1);
+  test2.spoken[0].onerror({ error: "canceled" });
+  assert.deepEqual(statuses2, ["canceled"]);
+}
+
+{
+  // pause/resume and media-session/keep-alive guards never throw when
+  // the browser lacks those APIs (test context has neither).
+  const test = createBridge([english]);
+  test.speechSynthesis.pause = function () { this.paused = true; };
+  test.bridge.pauseSpeech();
+  assert.equal(test.speechSynthesis.paused, true);
+  test.bridge.resumeSpeech();
+  assert.equal(test.speechSynthesis.paused, false);
+  test.bridge.setMediaSession("term", "meaning", "album", true, () => {});
+  test.bridge.clearMediaSession();
+  test.bridge.setPlaybackKeepAlive(true, true);
+  test.bridge.setPlaybackKeepAlive(false, false);
 }
 
 console.log("Browser bridge tests: PASS");

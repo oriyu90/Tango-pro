@@ -53,6 +53,41 @@ external fun openExternalWebsite(url: String)
 external fun speak(text: String, language: String, volume: Double, callback: (String) -> Unit)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+// Like speak(), but the callback fires when the utterance finished (""),
+// failed ("no-voice", "not-started", "error:<name>", "unsupported"), or
+// was cancelled/superseded ("canceled"). Playlists chain on this.
+@JsFun("(text, language, volume, callback) => window.tangoProBridge.speakAndWait(text, language, volume, callback)")
+external fun speakAndWait(text: String, language: String, volume: Double, callback: (String) -> Unit)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.stopSpeech()")
+external fun stopSpeech()
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.pauseSpeech()")
+external fun pauseSpeech()
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.resumeSpeech()")
+external fun resumeSpeech()
+
+@OptIn(ExperimentalWasmJsInterop::class)
+// Media Session metadata + lock-screen controls. The callback receives
+// "play", "pause", "stop", "previoustrack", or "nexttrack".
+@JsFun("(title, artist, album, playing, callback) => window.tangoProBridge.setMediaSession(title, artist, album, playing, callback)")
+external fun setMediaSession(title: String, artist: String, album: String, playing: Boolean, callback: (String) -> Unit)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.clearMediaSession()")
+external fun clearMediaSession()
+
+@OptIn(ExperimentalWasmJsInterop::class)
+// sessionActive keeps a silent audio element playing so the OS treats
+// the page as playing media; wakeActive holds a screen Wake Lock.
+@JsFun("(sessionActive, wakeActive) => window.tangoProBridge.setPlaybackKeepAlive(sessionActive, wakeActive)")
+external fun setPlaybackKeepAlive(sessionActive: Boolean, wakeActive: Boolean)
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("() => window.tangoProBridge.speechInfo()")
 external fun speechInfo(): String
 

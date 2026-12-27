@@ -3,6 +3,12 @@
   let releaseDatabaseLock = null;
   let pendingSpeechCleanup = null;
   let speechRequestId = 0;
+  let speechUserPaused = false;
+  let keepAliveSession = false;
+  let keepAliveWake = false;
+  let wakeLockSentinel = null;
+  let silentAudio = null;
+  let silentAudioUrl = null;
 
   const normalizeLanguageTag = value => String(value || "")
     .trim()
@@ -43,7 +49,7 @@
   // (a long-standing Chromium bug can drop speech and its events).
   let currentUtterance = null;
 
-  const speakWithAvailableVoice = (synth, text, language, volume, requestId, report) => {
+  const speakWithAvailableVoice = (synth, text, language, volume, requestId, report, reportDone) => {
     if (requestId !== speechRequestId) return;
     const voices = synth.getVoices();
     const voice = selectSpeechVoice(voices, language);
@@ -52,7 +58,7 @@
     // language) by Chromium forks without network voices. Report instead.
     // An empty voice list still tries, since some browsers speak by lang
     // alone without ever listing voices.
-    if (voices.length && !voice) { report?.("no-voice"); return; }
+    if (voices.length && !voice) { report?.("no-voice"); reportDone?.("no-voice"); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = voice?.lang || language;
     if (voice) utterance.voice = voice;
@@ -63,31 +69,58 @@
 
     let started = false;
     let settled = false;
+    let doneSettled = false;
     const settle = status => {
       if (settled || requestId !== speechRequestId) return;
       settled = true;
-      clearTimeout(watchdog);
       report?.(status);
+    };
+    const settleDone = status => {
+      if (doneSettled) return;
+      doneSettled = true;
+      clearTimeout(watchdog);
+      clearInterval(resumeTimer);
+      // A superseded request reports "canceled" so playlist coroutines
+      // waiting on completion never hang; the caller decides whether
+      // that is a failure (it is not, when it cancelled on purpose).
+      reportDone?.(requestId !== speechRequestId ? "canceled" : status);
     };
     utterance.onstart = () => { started = true; settle(""); };
     // An end without a start means nothing was actually spoken.
-    utterance.onend = () => settle(started ? "" : (voice ? "not-started" : "no-voice"));
+    utterance.onend = () => {
+      const status = started ? "" : (voice ? "not-started" : "no-voice");
+      settle(status);
+      settleDone(status);
+    };
     utterance.onerror = event => {
       const error = String(event?.error || "");
       // Our own cancel() of a previous utterance is not a failure.
-      if (error === "interrupted" || error === "canceled") { settle(""); return; }
-      settle(error === "language-unavailable" || error === "voice-unavailable"
-        ? "no-voice" : `error:${error || "synthesis-failed"}`);
+      if (error === "interrupted" || error === "canceled") { settle(""); settleDone("canceled"); return; }
+      const status = error === "language-unavailable" || error === "voice-unavailable"
+        ? "no-voice" : `error:${error || "synthesis-failed"}`;
+      settle(status);
+      settleDone(status);
     };
+    // Chromium network voices can stall after ~15s unless nudged with
+    // pause()/resume(). Only nudge while actually speaking and never
+    // fight a user-requested pause.
+    const resumeTimer = setInterval(() => {
+      if (started && !speechUserPaused && synth.speaking && !synth.paused) {
+        try { synth.pause(); synth.resume(); } catch { /* engine gone */ }
+      }
+    }, 10000);
+    resumeTimer.unref?.(); // Node test harness only; no-op in browsers
     // Some engines (e.g. Chromium forks without Google network voices and
     // without an OS speech service) accept the utterance and then never
     // speak, firing no event at all. Surface that instead of failing mute.
     // Note: synth.speaking is true on some engines even when no audio is
     // produced, so it must not suppress this check.
     const watchdog = setTimeout(() => {
-      if (!started) {
+      if (!started && !speechUserPaused) {
         try { synth.cancel(); } catch { /* already idle */ }
-        settle(voice ? "not-started" : "no-voice");
+        const status = voice ? "not-started" : "no-voice";
+        settle(status);
+        settleDone(status);
       }
     }, 3000);
 
@@ -95,7 +128,7 @@
     // cancel(), so only cancel when something is actually queued, and give
     // the engine a beat before speaking again. When idle, speak immediately
     // so the call stays inside the user gesture (required on iOS Safari).
-    if (synth.paused) synth.resume?.();
+    if (synth.paused && !speechUserPaused) synth.resume?.();
     if (synth.speaking || synth.pending) {
       synth.cancel();
       setTimeout(() => {
@@ -106,11 +139,11 @@
     }
   };
 
-  const waitForVoicesAndSpeak = (synth, text, language, volume, requestId, report) => {
+  const waitForVoicesAndSpeak = (synth, text, language, volume, requestId, report, reportDone) => {
     const finish = () => {
       pendingSpeechCleanup?.();
       pendingSpeechCleanup = null;
-      speakWithAvailableVoice(synth, text, language, volume, requestId, report);
+      speakWithAvailableVoice(synth, text, language, volume, requestId, report, reportDone);
     };
     const onVoicesChanged = () => {
       if (synth.getVoices().length) finish();
@@ -121,6 +154,62 @@
       clearTimeout(timer);
       synth.removeEventListener?.("voiceschanged", onVoicesChanged);
     };
+  };
+
+
+  // Background playback support. speechSynthesis alone does not create a
+  // media session, so lock-screen controls and "playing media" treatment
+  // need a real (silent) audio element plus Media Session metadata.
+  // This keeps the page eligible for background playback on Android
+  // Chrome; iOS Safari may still suspend speech when locked, which the
+  // app cannot override.
+  const silentWavUrl = () => {
+    if (silentAudioUrl) return silentAudioUrl;
+    const sampleRate = 8000;
+    const samples = sampleRate; // 1 second of silence, looped
+    const bytes = new Uint8Array(44 + samples * 2);
+    const view = new DataView(bytes.buffer);
+    const writeAscii = (offset, text) => {
+      for (let i = 0; i < text.length; i++) bytes[offset + i] = text.charCodeAt(i);
+    };
+    writeAscii(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true);
+    writeAscii(8, "WAVE"); writeAscii(12, "fmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true); writeAscii(36, "data");
+    view.setUint32(40, samples * 2, true);
+    silentAudioUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    return silentAudioUrl;
+  };
+
+  const refreshKeepAlive = () => {
+    try {
+      if (keepAliveSession && typeof Audio === "function") {
+        if (!silentAudio) {
+          silentAudio = new Audio(silentWavUrl());
+          silentAudio.loop = true;
+          silentAudio.volume = 0.001;
+        }
+        silentAudio.play()?.catch?.(() => {});
+      } else if (silentAudio) {
+        silentAudio.pause();
+      }
+    } catch { /* keep-alive is best effort */ }
+    try {
+      if (keepAliveWake && navigator.wakeLock?.request && !wakeLockSentinel) {
+        navigator.wakeLock.request("screen")
+          .then(sentinel => {
+            wakeLockSentinel = sentinel;
+            sentinel.addEventListener?.("release", () => { wakeLockSentinel = null; });
+            if (!keepAliveWake) { sentinel.release?.().catch?.(() => {}); wakeLockSentinel = null; }
+          })
+          .catch(() => {});
+      } else if (!keepAliveWake && wakeLockSentinel) {
+        wakeLockSentinel.release?.().catch?.(() => {});
+        wakeLockSentinel = null;
+      }
+    } catch { /* wake lock is best effort */ }
   };
 
   const download = (blob, filename) => {
@@ -344,25 +433,92 @@
       download(file, filename);
     },
     speak(text, language, volume, report) {
+      this._speak(text, language, volume, report, null, true);
+    },
+    // Like speak(), but the callback fires once when the utterance has
+    // finished (""), failed ("no-voice", "not-started", "error:…",
+    // "unsupported"), or was superseded/cancelled ("canceled").
+    // Playlists chain on this.
+    speakAndWait(text, language, volume, reportDone) {
+      // Playlist chaining must not clear a user pause between words.
+      this._speak(text, language, volume, null, reportDone, false);
+    },
+    _speak(text, language, volume, report, reportDone, clearPause) {
       const synth = window.speechSynthesis;
       const normalizedText = String(text || "").trim();
       const normalizedLanguage = canonicalSpeechLanguage(language);
-      if (!normalizedText || !normalizedLanguage) { report?.("error:empty"); return; }
+      if (!normalizedText || !normalizedLanguage) { report?.("error:empty"); reportDone?.("error:empty"); return; }
       if (!synth || typeof SpeechSynthesisUtterance !== "function") {
         report?.("unsupported");
+        reportDone?.("unsupported");
         return;
       }
 
       speechRequestId += 1;
       const requestId = speechRequestId;
+      if (clearPause) speechUserPaused = false;
       pendingSpeechCleanup?.();
       pendingSpeechCleanup = null;
 
       if (synth.getVoices().length) {
-        speakWithAvailableVoice(synth, normalizedText, normalizedLanguage, volume, requestId, report);
+        speakWithAvailableVoice(synth, normalizedText, normalizedLanguage, volume, requestId, report, reportDone);
       } else {
-        waitForVoicesAndSpeak(synth, normalizedText, normalizedLanguage, volume, requestId, report);
+        waitForVoicesAndSpeak(synth, normalizedText, normalizedLanguage, volume, requestId, report, reportDone);
       }
+    },
+    stopSpeech() {
+      speechRequestId += 1;
+      speechUserPaused = false;
+      pendingSpeechCleanup?.();
+      pendingSpeechCleanup = null;
+      try { window.speechSynthesis?.cancel(); } catch { /* already idle */ }
+    },
+    pauseSpeech() {
+      speechUserPaused = true;
+      try { window.speechSynthesis?.pause(); } catch { /* not speaking */ }
+    },
+    resumeSpeech() {
+      speechUserPaused = false;
+      try { window.speechSynthesis?.resume(); } catch { /* not paused */ }
+    },
+    // Media Session: metadata + lock-screen / notification controls.
+    // The callback receives "play", "pause", "stop", "previoustrack",
+    // or "nexttrack".
+    setMediaSession(title, artist, album, playing, callback) {
+      try {
+        const session = navigator.mediaSession;
+        if (!session) return;
+        if (typeof MediaMetadata === "function") {
+          session.metadata = new MediaMetadata({
+            title: String(title || ""),
+            artist: String(artist || ""),
+            album: String(album || ""),
+          });
+        }
+        session.playbackState = playing ? "playing" : "paused";
+        for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack"]) {
+          try { session.setActionHandler(action, () => callback?.(action)); }
+          catch { /* action unsupported on this browser */ }
+        }
+      } catch { /* media session is best effort */ }
+    },
+    clearMediaSession() {
+      try {
+        const session = navigator.mediaSession;
+        if (!session) return;
+        session.metadata = null;
+        session.playbackState = "none";
+        for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack"]) {
+          try { session.setActionHandler(action, null); } catch { /* ignore */ }
+        }
+      } catch { /* media session is best effort */ }
+    },
+    // sessionActive: silent-audio keep-alive so the OS treats the page
+    // as playing media. wakeActive: screen Wake Lock while playing.
+    setPlaybackKeepAlive(sessionActive, wakeActive) {
+      keepAliveSession = !!sessionActive;
+      keepAliveWake = !!wakeActive;
+      refreshKeepAlive();
     },
     // Human-readable diagnostics for the settings screen: how many voices
     // the browser exposes and which voice each study language would use.
@@ -453,4 +609,9 @@
   } catch { /* speech simply stays unavailable in this context */ }
 
   addEventListener("pagehide", () => window.tangoProBridge.releaseDatabaseLock());
+  try {
+    document.addEventListener?.("visibilitychange", () => {
+      if (document.visibilityState === "visible" && keepAliveWake) refreshKeepAlive();
+    });
+  } catch { /* wake lock re-acquire is best effort */ }
 })();

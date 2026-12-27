@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -1057,23 +1059,56 @@ private fun MistakesScreen(state: WebAppState) {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
-                s.mistakesNote,
+                "${s.mistakesNote} ${s.mistakesTapNote}",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = PageGutter, vertical = 10.dp),
             )
+            if (mistakes.isNotEmpty()) {
+                MistakesPlaybackControls(state, mistakes.size)
+            }
             if (mistakes.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(PageGutter), Alignment.Center) {
                     Text(s.mistakesEmpty, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
+                val listState = rememberLazyListState()
+                LaunchedEffect(state.mistakesPlayingIndex, state.mistakesPlaylistActive) {
+                    val index = state.mistakesPlayingIndex
+                    if (state.mistakesPlaylistActive && index in mistakes.indices) {
+                        listState.animateScrollToItem(index)
+                    }
+                }
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth(),
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(mistakes, key = { it.id }) { word ->
-                        OutlinedCard(Modifier.fillMaxWidth()) {
+                    itemsIndexed(mistakes, key = { _, word -> word.id }) { index, word ->
+                        val playing = state.mistakesPlaylistActive && index == state.mistakesPlayingIndex
+                        OutlinedCard(
+                            Modifier.fillMaxWidth()
+                                .then(
+                                    if (playing) {
+                                        Modifier.border(
+                                            2.dp,
+                                            MaterialTheme.colorScheme.secondary,
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable { state.speakMistakeAt(index) },
+                            colors = if (playing) {
+                                CardDefaults.outlinedCardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                )
+                            } else {
+                                CardDefaults.outlinedCardColors()
+                            },
+                        ) {
                             Column(
                                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                                 Arrangement.spacedBy(3.dp),
@@ -1103,6 +1138,54 @@ private fun MistakesScreen(state: WebAppState) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
+    val s = state.strings
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 4.dp),
+        Arrangement.spacedBy(6.dp),
+    ) {
+        if (!state.mistakesPlaylistActive) {
+            Button(
+                onClick = { state.startMistakesPlaylist() },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("▶ ${s.listenAll}") }
+        } else {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = state::previousMistake,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text("⏮ ${s.previousWord}", maxLines = 1) }
+                Button(
+                    onClick = state::toggleMistakesPlaylistPause,
+                    modifier = Modifier.weight(1.2f).height(48.dp),
+                ) {
+                    Text(
+                        if (state.mistakesPlaylistPaused) "▶ ${s.resumePlayback}" else "⏸ ${s.pausePlayback}",
+                        maxLines = 1,
+                    )
+                }
+                OutlinedButton(
+                    onClick = state::nextMistake,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text("${s.nextWord} ⏭", maxLines = 1) }
+                OutlinedButton(
+                    onClick = state::stopMistakesPlaylist,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = neutralOutlinedButtonColors(),
+                ) { Text("⏹ ${s.stop}", maxLines = 1) }
+            }
+            Text(
+                "${(state.mistakesPlayingIndex + 1).coerceAtLeast(1)} / $total",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

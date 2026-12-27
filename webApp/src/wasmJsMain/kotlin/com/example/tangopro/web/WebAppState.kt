@@ -15,8 +15,11 @@ import com.example.tangopro.model.WordRecord
 import com.example.tangopro.web.data.WebGroupStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 enum class WebScreen { DASHBOARD, WORDS, MISTAKES, STUDY, SUMMARY }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -156,6 +159,7 @@ class WebAppState(
     }
 
     fun selectGroup(group: StudyGroupRecord?) {
+        stopMistakesPlaylist()
         selectedGroup = group
         wordsJob?.cancel()
         words = emptyList()
@@ -180,8 +184,8 @@ class WebAppState(
         }
     }
 
-    fun showDashboard() { screen = WebScreen.DASHBOARD }
-    fun showWords() { if (selectedGroup != null) screen = WebScreen.WORDS }
+    fun showDashboard() { stopMistakesPlaylist(); screen = WebScreen.DASHBOARD }
+    fun showWords() { if (selectedGroup != null) { stopMistakesPlaylist(); screen = WebScreen.WORDS } }
     fun showMistakes() { if (selectedGroup != null) screen = WebScreen.MISTAKES }
     fun clearNotice() { notice = null }
 
@@ -350,6 +354,7 @@ class WebAppState(
             notice = strings.noMatchingWords
             return
         }
+        stopMistakesPlaylist()
         questions = QuizQuestionFactory.create(selected, words, directionForward, multipleChoice)
         currentIndex = 0
         score = 0
@@ -453,6 +458,154 @@ class WebAppState(
         }
     }
 
+
+    // --- Recent-mistakes listening (流し聞き) ---
+    // Plays term (group language) then meaning (Japanese) for each word,
+    // chaining on speakAndWait completion. Media Session metadata and a
+    // silent-audio keep-alive are set so lock-screen controls work and
+    // the OS treats the page as playing media; a Wake Lock is held
+    // while playing. speechSynthesis background behaviour still depends
+    // on the browser (Android Chrome generally continues, iOS Safari
+    // may suspend when locked).
+    var mistakesPlaylistActive by mutableStateOf(false)
+        private set
+    var mistakesPlaylistPaused by mutableStateOf(false)
+        private set
+    var mistakesPlayingIndex by mutableStateOf(-1)
+        private set
+    private var mistakesPlaylistJob: Job? = null
+    private var mistakesPlaylistGeneration = 0
+
+    fun startMistakesPlaylist(fromIndex: Int = 0) {
+        val items = recentMistakes
+        if (items.isEmpty()) return
+        runMistakesPlaylist(fromIndex.coerceIn(0, items.lastIndex), single = false)
+    }
+
+    // Tapping a word reads just that word (term, then meaning), or jumps
+    // to it when the playlist is already running.
+    fun speakMistakeAt(index: Int) {
+        if (index !in recentMistakes.indices) return
+        runMistakesPlaylist(index, single = !mistakesPlaylistActive)
+    }
+
+    fun toggleMistakesPlaylistPause() {
+        if (!mistakesPlaylistActive) return
+        if (mistakesPlaylistPaused) {
+            mistakesPlaylistPaused = false
+            resumeSpeech()
+        } else {
+            mistakesPlaylistPaused = true
+            pauseSpeech()
+        }
+        updateMistakesMediaSession()
+    }
+
+    fun nextMistake() {
+        if (!mistakesPlaylistActive) return
+        val next = mistakesPlayingIndex + 1
+        if (next > recentMistakes.lastIndex) stopMistakesPlaylist()
+        else runMistakesPlaylist(next, single = false)
+    }
+
+    fun previousMistake() {
+        if (!mistakesPlaylistActive) return
+        runMistakesPlaylist((mistakesPlayingIndex - 1).coerceAtLeast(0), single = false)
+    }
+
+    fun stopMistakesPlaylist() {
+        if (!mistakesPlaylistActive && mistakesPlaylistJob == null) return
+        mistakesPlaylistGeneration += 1
+        mistakesPlaylistJob?.cancel()
+        mistakesPlaylistJob = null
+        mistakesPlaylistActive = false
+        mistakesPlaylistPaused = false
+        mistakesPlayingIndex = -1
+        stopSpeech()
+        clearMediaSession()
+        setPlaybackKeepAlive(sessionActive = false, wakeActive = false)
+    }
+
+    private fun runMistakesPlaylist(fromIndex: Int, single: Boolean) {
+        val group = selectedGroup ?: return
+        val items = recentMistakes
+        if (items.isEmpty()) return
+        mistakesPlaylistGeneration += 1
+        val generation = mistakesPlaylistGeneration
+        mistakesPlaylistJob?.cancel()
+        stopSpeech()
+        mistakesPlaylistActive = true
+        mistakesPlaylistPaused = false
+        mistakesPlaylistJob = scope.launch {
+            val termLanguage = StudyLanguage.fromCode(group.language).speechTag
+            val volume = ttsVolume.coerceAtLeast(0.5)
+            var index = fromIndex
+            while (index in items.indices && generation == mistakesPlaylistGeneration) {
+                val word = items[index]
+                mistakesPlayingIndex = index
+                updateMistakesMediaSession()
+                setPlaybackKeepAlive(sessionActive = true, wakeActive = !mistakesPlaylistPaused)
+                val failure = speakMistakeWord(word, termLanguage, volume)
+                if (generation != mistakesPlaylistGeneration) return@launch
+                if (failure != null) {
+                    // No voice / speech failure: stop and tell the user
+                    // instead of silently skipping through the list.
+                    reportSpeechStatus(termLanguage ?: "ja-JP", failure, always = true)
+                    break
+                }
+                if (single) break
+                delay(MISTAKES_WORD_PAUSE_MS)
+                index += 1
+            }
+            if (generation == mistakesPlaylistGeneration) stopMistakesPlaylist()
+        }
+    }
+
+    // Returns a failure status, or null when the word was read (or there
+    // was nothing to read in one of the two parts).
+    private suspend fun speakMistakeWord(word: WordRecord, termLanguage: String?, volume: Double): String? {
+        if (termLanguage != null && word.term.isNotBlank()) {
+            val status = speakAndWaitSuspend(word.term, termLanguage, volume)
+            if (status.isNotEmpty()) return status
+            delay(MISTAKES_TERM_MEANING_PAUSE_MS)
+        }
+        if (word.meaning.isNotBlank()) {
+            val status = speakAndWaitSuspend(word.meaning, "ja-JP", volume)
+            if (status.isNotEmpty()) return status
+        }
+        return null
+    }
+
+    private suspend fun speakAndWaitSuspend(text: String, language: String, volume: Double): String =
+        suspendCancellableCoroutine { continuation ->
+            speakAndWait(text, language, volume) { status ->
+                if (continuation.isActive) continuation.resume(status)
+            }
+            continuation.invokeOnCancellation { stopSpeech() }
+        }
+
+    private fun updateMistakesMediaSession() {
+        val word = recentMistakes.getOrNull(mistakesPlayingIndex)
+        setMediaSession(
+            title = word?.term.orEmpty(),
+            artist = word?.meaning.orEmpty(),
+            album = selectedGroup?.name.orEmpty(),
+            playing = mistakesPlaylistActive && !mistakesPlaylistPaused,
+        ) { action ->
+            when (action) {
+                "play" -> if (mistakesPlaylistPaused) toggleMistakesPlaylistPause()
+                "pause" -> if (!mistakesPlaylistPaused) toggleMistakesPlaylistPause()
+                "stop" -> stopMistakesPlaylist()
+                "nexttrack" -> nextMistake()
+                "previoustrack" -> previousMistake()
+            }
+        }
+        setPlaybackKeepAlive(
+            sessionActive = mistakesPlaylistActive,
+            wakeActive = mistakesPlaylistActive && !mistakesPlaylistPaused,
+        )
+    }
+
     // Latest result incorrect, newest first, capped at 200. Derived from
     // existing per-word fields; no history table is introduced.
     val recentMistakes: List<WordRecord>
@@ -487,5 +640,8 @@ private fun groupBoolean(groupId: Long, key: String, default: Boolean): Boolean 
     groupSetting(groupId, key)?.toBooleanStrictOrNull() ?: default
 
 val TIME_LIMIT_OPTIONS = setOf(0, 5, 10, 15, 30, 60)
+
+private const val MISTAKES_TERM_MEANING_PAUSE_MS = 350L
+private const val MISTAKES_WORD_PAUSE_MS = 700L
 
 private fun safeFilename(value: String): String = value.replace(Regex("[\\/:*?\"<>|]"), "_").take(100)
