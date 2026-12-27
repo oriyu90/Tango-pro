@@ -289,7 +289,7 @@ private fun BusyOverlay(label: String) {
 private fun Dashboard(state: WebAppState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         when {
-            maxWidth >= 700.dp -> Row(Modifier.fillMaxSize()) {
+            maxWidth >= 700.dp -> {
                 // Rail width follows the viewport within bounds: wide enough
                 // for group names, never squeezing the content column on
                 // tablets or stretching pointlessly on large monitors.
@@ -298,9 +298,11 @@ private fun Dashboard(state: WebAppState) {
                 } else {
                     (maxWidth * 0.34f).coerceIn(240.dp, 280.dp)
                 }
-                GroupRail(state, Modifier.width(railWidth).fillMaxHeight())
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                DashboardContent(state, Modifier.weight(1f))
+                Row(Modifier.fillMaxSize()) {
+                    GroupRail(state, Modifier.width(railWidth).fillMaxHeight())
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DashboardContent(state, Modifier.weight(1f))
+                }
             }
             else -> {
                 var showGroups by remember { mutableStateOf(false) }
@@ -702,7 +704,7 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 Text("テーマ", fontSize = 14.sp)
-                Row(Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         ThemeMode.SYSTEM to "システム",
                         ThemeMode.LIGHT to "ライト",
