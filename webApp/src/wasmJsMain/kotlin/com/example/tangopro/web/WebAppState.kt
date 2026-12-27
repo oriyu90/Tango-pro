@@ -64,6 +64,15 @@ class WebAppState(
         private set
     var setupNameConflictIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    var setupHiddenIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    // Groups hidden from the dashboard via the management screen.
+    // The groups and their study history are kept; only the list
+    // (sidebar / combine dialog) excludes them.
+    var hiddenGroupIds by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    val visibleGroups: List<StudyGroupRecord>
+        get() = groups.filter { it.id !in hiddenGroupIds }
     var setupIsReturning by mutableStateOf(false)
         private set
     // True when the setup screen was opened manually from Settings
@@ -149,8 +158,9 @@ class WebAppState(
         scope.launch {
             repository.groups.collectLatest { updated ->
                 groups = updated
+                val visible = updated.filter { it.id !in hiddenGroupIds }
                 val currentId = selectedGroup?.id ?: getSetting("lastGroup")?.toLongOrNull()
-                val next = updated.firstOrNull { it.id == currentId } ?: updated.firstOrNull()
+                val next = visible.firstOrNull { it.id == currentId } ?: visible.firstOrNull()
                 if (next?.id != selectedGroup?.id) selectGroup(next)
             }
         }
@@ -159,6 +169,13 @@ class WebAppState(
         scope.launch {
             try {
                 val info = repository.setupInfo()
+                hiddenGroupIds = info.hiddenGroupIds
+                setupHiddenIds = info.hiddenBundledIds
+                // The groups flow may have selected a hidden book
+                // before the hidden set was loaded.
+                if (selectedGroup?.id in hiddenGroupIds) {
+                    selectGroup(visibleGroups.firstOrNull())
+                }
                 when {
                     info.needsSetup -> {
                         // True first run, unfinished setup, or a catalog
@@ -203,10 +220,13 @@ class WebAppState(
     // Select-all / select-none apply to the visible language tab
     // (language == null means the "all languages" tab).
     fun selectAllSetup(language: String? = null) {
+        // In the management screen this also re-checks hidden books
+        // (show them again); in first setup added books are locked
+        // checked either way. Name conflicts stay unselectable.
         val tabIds = com.example.tangopro.domain.BundledGroupCatalog.all
             .filter { language == null || it.language == language }
             .map { it.id }
-            .filter { it !in setupAddedIds && it !in setupNameConflictIds }
+            .filter { it !in setupNameConflictIds }
             .toSet()
         setupSelectedIds = setupSelectedIds + tabIds
     }
@@ -219,17 +239,21 @@ class WebAppState(
         setupSelectedIds = setupSelectedIds - tabIds
     }
 
-    // Open the standard-wordbook setup screen from Settings at any
-    // time. Nothing is pre-checked, so applying only adds books the
-    // user explicitly checked; already-added books stay locked and
-    // same-name user books keep precedence.
+    // Open the standard-wordbook management screen from Settings at
+    // any time. Checked = shown on the dashboard: visible imported
+    // books start checked, hidden and not-yet-imported books start
+    // unchecked. Applying imports newly checked books, shows hidden
+    // ones again, and hides unchecked imported ones (never deletes).
+    // Same-name user books keep precedence and stay locked.
     fun openSetupFromSettings() {
         scope.launch {
             runBusy(strings.preparingDatabase) {
                 val info = repository.setupInfo()
-                setupSelectedIds = emptySet()
+                setupSelectedIds = info.addedBundledIds - info.hiddenBundledIds
                 setupAddedIds = info.addedBundledIds
                 setupNameConflictIds = info.nameConflictBundledIds
+                setupHiddenIds = info.hiddenBundledIds
+                hiddenGroupIds = info.hiddenGroupIds
                 setupIsReturning = true
                 setupFromSettings = true
                 screen = WebScreen.SETUP
@@ -249,12 +273,31 @@ class WebAppState(
     fun completeSetup() {
         scope.launch {
             runBusy(strings.setupPreparing(0, com.example.tangopro.domain.BundledGroupCatalog.all.size)) {
-                repository.completeSetup(
-                    setupSelectedIds,
-                    onProgress = { completed, total ->
-                        bootstrapProgress = strings.setupPreparing(completed, total)
-                    },
-                )
+                if (setupFromSettings) {
+                    // Management screen: checked = visible.
+                    repository.applyBundledVisibility(
+                        setupSelectedIds,
+                        onProgress = { completed, total ->
+                            bootstrapProgress = strings.setupPreparing(completed, total)
+                        },
+                    )
+                } else {
+                    repository.completeSetup(
+                        setupSelectedIds,
+                        onProgress = { completed, total ->
+                            bootstrapProgress = strings.setupPreparing(completed, total)
+                        },
+                    )
+                }
+                val info = repository.setupInfo()
+                hiddenGroupIds = info.hiddenGroupIds
+                setupHiddenIds = info.hiddenBundledIds
+                setupAddedIds = info.addedBundledIds
+                // If the selected book was just hidden, move to the
+                // first visible one (or none).
+                if (selectedGroup?.id in hiddenGroupIds) {
+                    selectGroup(visibleGroups.firstOrNull())
+                }
                 setupFromSettings = false
                 screen = WebScreen.DASHBOARD
             }

@@ -348,13 +348,29 @@ private fun BusyOverlay(label: String) {
 
 // Setup: choose which standard wordbooks to add, and/or add your own
 // from CSV / study archive. Shown on first run and once when new
-// standard books are added for existing users. Existing and
-// user-created books are never modified by this screen.
+// standard books are added for existing users. From Settings the
+// same screen is the management page: checked = shown on the
+// dashboard, so an imported book can be unchecked to hide it (its
+// history is kept) and checked again to show it. User-created
+// books are never modified by this screen.
 @Composable
 private fun SetupScreen(state: WebAppState) {
     val s = state.strings
     val presentNames = state.groups.map { it.name }.toSet()
     val catalog = com.example.tangopro.domain.BundledGroupCatalog.all
+    // Row check state. In management the selection set itself is the
+    // visible set; in setup, imported books are locked to their
+    // current visibility and only pending books are selectable.
+    fun isChecked(spec: com.example.tangopro.domain.BundledGroupSpec): Boolean {
+        val alreadyAdded = spec.id in state.setupAddedIds
+        val nameConflict = !alreadyAdded && spec.isPresentIn(presentNames)
+        return when {
+            nameConflict -> false
+            state.setupFromSettings -> spec.id in state.setupSelectedIds
+            alreadyAdded -> spec.id !in state.setupHiddenIds
+            else -> spec.id in state.setupSelectedIds
+        }
+    }
     // Language tabs: fixed order for known languages, then any others
     // in catalog order. Selection lives in state, so switching tabs
     // keeps every check. Start on the first language that has a
@@ -403,17 +419,14 @@ private fun SetupScreen(state: WebAppState) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.setupBundledTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text(
-                                    s.setupBundledNote,
+                                    if (state.setupFromSettings) s.setupManageNote else s.setupBundledNote,
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Text(
                                 s.setupSelectedCount(
-                                    catalog.count {
-                                        it.id in state.setupAddedIds ||
-                                            (it.id in state.setupSelectedIds && !it.isPresentIn(presentNames))
-                                    },
+                                    catalog.count { isChecked(it) },
                                     catalog.size,
                                 ),
                                 fontSize = 12.sp,
@@ -433,10 +446,7 @@ private fun SetupScreen(state: WebAppState) {
                             )
                             languages.forEach { language ->
                                 val inLanguage = catalog.filter { it.language == language }
-                                val chosen = inLanguage.count {
-                                    it.id in state.setupAddedIds ||
-                                        (it.id in state.setupSelectedIds && !it.isPresentIn(presentNames))
-                                }
+                                val chosen = inLanguage.count { isChecked(it) }
                                 FilterChip(
                                     selected = selectedTab == language,
                                     onClick = { selectedTab = language },
@@ -469,10 +479,14 @@ private fun SetupScreen(state: WebAppState) {
                         visibleCatalog.forEach { spec ->
                             val alreadyAdded = spec.id in state.setupAddedIds
                             // A same-name user book wins: show it as a
-                            // name conflict and never replace it.
+                            // name conflict and never replace or hide it.
                             val nameConflict = !alreadyAdded && spec.isPresentIn(presentNames)
-                            val locked = alreadyAdded || nameConflict
-                            val checked = alreadyAdded || (!nameConflict && spec.id in state.setupSelectedIds)
+                            // Management: imported books can be unchecked
+                            // to hide them. Setup: imported books stay
+                            // locked to their current visibility.
+                            val locked = nameConflict ||
+                                (!state.setupFromSettings && alreadyAdded)
+                            val checked = isChecked(spec)
                             Row(
                                 Modifier.fillMaxWidth()
                                     .heightIn(min = 52.dp)
@@ -510,9 +524,15 @@ private fun SetupScreen(state: WebAppState) {
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Text(spec.displayName, Modifier.weight(1f), fontSize = 15.sp)
-                                if (locked) {
+                                val rowLabel = when {
+                                    nameConflict -> s.setupNameInUse
+                                    alreadyAdded && !checked -> s.setupHidden
+                                    locked && alreadyAdded -> s.setupAlreadyAdded
+                                    else -> null
+                                }
+                                if (rowLabel != null) {
                                     Text(
-                                        if (alreadyAdded) s.setupAlreadyAdded else s.setupNameInUse,
+                                        rowLabel,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -571,49 +591,6 @@ private fun SetupScreen(state: WebAppState) {
         }
       }
     }
-}
-
-// Add standard wordbooks later: list the ones not present yet.
-@Composable
-private fun BundledWordbooksDialog(state: WebAppState, dismiss: () -> Unit) {
-    val s = state.strings
-    val presentNames = state.groups.map { it.name }.toSet()
-    val missing = com.example.tangopro.domain.BundledGroupCatalog.all
-        .filter { !it.isPresentIn(presentNames) }
-    AlertDialog(
-        onDismissRequest = dismiss,
-        confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
-        title = { Text(s.bundledWordbooks) },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
-                if (missing.isEmpty()) {
-                    Text(s.bundledAllAdded, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                missing.forEach { spec ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Box(
-                            Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(roundBadgeColor(1))
-                                .padding(horizontal = 7.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                spec.language.uppercase().take(2),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                color = Color.White,
-                            )
-                        }
-                        Text(spec.displayName, Modifier.weight(1f), fontSize = 14.sp)
-                        TextButton(
-                            onClick = { state.addBundledGroup(spec.id) },
-                            modifier = Modifier.heightIn(min = ControlHeight),
-                            colors = neutralTextButtonColors(),
-                        ) { Text(s.add) }
-                    }
-                }
-            }
-        },
-    )
 }
 
 @Composable
@@ -700,7 +677,7 @@ private fun GroupRail(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(bottom = 4.dp),
         ) {
-            items(state.groups, key = { it.id }) { group ->
+            items(state.visibleGroups, key = { it.id }) { group ->
                 val selected = group.id == state.selectedGroup?.id
                 val shape = MaterialTheme.shapes.medium
                 Box(
@@ -820,22 +797,22 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     val s = state.strings
     val group = state.selectedGroup
     if (group == null) {
-        var showBundled by remember { mutableStateOf(false) }
+        // No visible wordbooks (none yet, or all standard books
+        // hidden): the management screen is the way back.
         Box(modifier.padding(24.dp), Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(s.noWordbooks, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = state::importCsv) { Text(s.addFromCsv) }
                 OutlinedButton(
-                    onClick = { showBundled = true },
+                    onClick = state::openSetupFromSettings,
                     colors = neutralOutlinedButtonColors(),
-                ) { Text(s.addBundledWordbooks) }
+                ) { Text(s.manageBundledWordbooks) }
                 OutlinedButton(
                     onClick = state::importStudyArchive,
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.loadArchive) }
             }
         }
-        if (showBundled) BundledWordbooksDialog(state) { showBundled = false }
         return
     }
     var showSettings by remember { mutableStateOf(false) }
@@ -1262,7 +1239,7 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 Text(s.combineInstruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.groups.forEach { group ->
+                state.visibleGroups.forEach { group ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 52.dp)
                             .clip(MaterialTheme.shapes.small)

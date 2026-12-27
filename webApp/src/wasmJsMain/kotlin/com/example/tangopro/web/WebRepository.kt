@@ -34,15 +34,25 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
             val marker = "bundled.${spec.id}"
-            if (dao.getMeta(marker) == "1" || spec.isPresentIn(existingNames)) {
-                dao.putMeta(AppMeta(marker, "1"))
+            if (dao.getMeta(marker) != null || spec.isPresentIn(existingNames)) {
+                markBundledDecided(spec.id)
             } else {
-                importCsv(spec.displayName, spec.language, fetchBundledCsv(spec.assetFileName), appendAtEnd = true)
+                val groupId = importCsv(spec.displayName, spec.language, fetchBundledCsv(spec.assetFileName), appendAtEnd = true)
                 existingNames += spec.displayName
-                dao.putMeta(AppMeta(marker, "1"))
+                dao.putMeta(AppMeta(marker, bundledGroupMarker(groupId)))
             }
             onProgress(index + 1, BundledGroupCatalog.all.size)
         }
+    }
+
+    // Record a catalog entry as decided. The marker value is
+    // "group:<id>" when this app imported the book (so a renamed
+    // book is still recognised as the same standard book), or "1"
+    // when it was declined / blocked by a same-name user book. A
+    // recorded group id is never overwritten with "1".
+    private suspend fun markBundledDecided(specId: String) {
+        val key = "bundled.$specId"
+        if (bundledMarkerGroupId(dao.getMeta(key)) == null) dao.putMeta(AppMeta(key, "1"))
     }
 
     // --- Setup (first run and catalog additions) ---
@@ -57,17 +67,39 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     // not shown again. User-created/imported groups are never renamed,
     // overwritten, deleted, or merged by this flow; a same-name user
     // group takes precedence and blocks the standard book.
+    //
+    // Visibility (management screen) is a separate app_meta row,
+    // hidden.<id> = the hidden group id ("0" / absent = visible).
+    // Hiding never deletes the group or its study history; it only
+    // removes it from the dashboard list until shown again. A hidden
+    // book keeps its bundled.<id> marker, so setup never re-offers
+    // or re-imports it.
     suspend fun setupInfo(): SetupInfo {
         val groups = dao.getGroups()
         val existingNames = groups.mapTo(mutableSetOf()) { it.name }
+        val groupIds = groups.mapTo(mutableSetOf()) { it.id }
         val decidedIds = mutableSetOf<String>()
+        val presentById = mutableSetOf<String>()
+        val hiddenIds = mutableSetOf<String>()
+        val hiddenGroupIds = mutableSetOf<Long>()
         for (spec in BundledGroupCatalog.all) {
-            if (dao.getMeta("bundled.${spec.id}") == "1") decidedIds += spec.id
+            val marker = dao.getMeta("bundled.${spec.id}")
+            if (marker != null) decidedIds += spec.id
+            val markerGroupId = bundledMarkerGroupId(marker)
+            if (markerGroupId != null && markerGroupId in groupIds) presentById += spec.id
+            val hiddenGroupId = dao.getMeta("hidden.${spec.id}")?.toLongOrNull()
+            if (hiddenGroupId != null && hiddenGroupId in groupIds) {
+                hiddenIds += spec.id
+                hiddenGroupIds += hiddenGroupId
+            }
         }
-        val presentIds = BundledGroupCatalog.all
+        val presentByName = BundledGroupCatalog.all
             .filter { it.isPresentIn(existingNames) }
             .mapTo(mutableSetOf()) { it.id }
-        val nameConflictIds = presentIds - decidedIds
+        // A hidden book is present by definition (its group id is
+        // recorded), even if it was renamed after import.
+        val presentIds = presentByName + presentById + hiddenIds
+        val nameConflictIds = (presentByName - decidedIds) - presentById
         val pendingIds = BundledGroupCatalog.all
             .filter { it.id !in decidedIds && it.id !in presentIds }
             .mapTo(mutableSetOf()) { it.id }
@@ -79,6 +111,8 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
             pendingBundledIds = pendingIds,
             addedBundledIds = presentIds intersect decidedIds,
             nameConflictBundledIds = nameConflictIds,
+            hiddenBundledIds = hiddenIds,
+            hiddenGroupIds = hiddenGroupIds,
         )
     }
 
@@ -95,13 +129,21 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         onProgress: (Int, Int) -> Unit,
         loadCsv: suspend (String) -> String = ::fetchBundledCsv,
     ) {
-        val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
+        val groups = dao.getGroups()
+        val existingNames = groups.mapTo(mutableSetOf()) { it.name }
+        val groupIds = groups.mapTo(mutableSetOf()) { it.id }
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
-            if (spec.id in selectedIds && !spec.isPresentIn(existingNames)) {
-                importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
+            val markerGroupId = bundledMarkerGroupId(dao.getMeta("bundled.${spec.id}"))
+            val alreadyPresent = spec.isPresentIn(existingNames) ||
+                (markerGroupId != null && markerGroupId in groupIds)
+            if (spec.id in selectedIds && !alreadyPresent) {
+                val groupId = importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
                 existingNames += spec.displayName
+                groupIds += groupId
+                dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+            } else {
+                markBundledDecided(spec.id)
             }
-            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
             onProgress(index + 1, BundledGroupCatalog.all.size)
         }
         markSetupCompleted()
@@ -111,7 +153,65 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     // launch does not auto-import them. They can be added later.
     suspend fun skipSetup() {
         BundledGroupCatalog.all.forEach { spec ->
-            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+            markBundledDecided(spec.id)
+        }
+        markSetupCompleted()
+    }
+
+    // Management screen: make exactly the checked standard books
+    // visible. A checked book that is not imported yet is imported;
+    // a checked hidden book is shown again with its history intact;
+    // an unchecked imported book is hidden (never deleted). A
+    // same-name user book keeps precedence and is never hidden,
+    // imported over, or otherwise touched. Idempotent.
+    suspend fun applyBundledVisibility(
+        visibleIds: Set<String>,
+        onProgress: (Int, Int) -> Unit,
+        loadCsv: suspend (String) -> String = ::fetchBundledCsv,
+    ) {
+        val groups = dao.getGroups().toMutableList()
+        BundledGroupCatalog.all.forEachIndexed { index, spec ->
+            val marker = dao.getMeta("bundled.${spec.id}")
+            val markerGroupId = bundledMarkerGroupId(marker)
+            val hiddenGroupId = dao.getMeta("hidden.${spec.id}")?.toLongOrNull()
+            // The standard book itself: the group this app imported
+            // (by recorded id), the hidden group, or — for books
+            // imported before group ids were recorded — the same-name
+            // group of an already-decided entry. A same-name group
+            // with no decision marker is the user's own book and
+            // keeps precedence.
+            val standardGroup = groups.firstOrNull { it.id == markerGroupId }
+                ?: groups.firstOrNull { it.id == hiddenGroupId }
+                ?: if (marker != null) groups.firstOrNull { it.name in spec.allNames } else null
+            val nameConflict = standardGroup == null &&
+                spec.isPresentIn(groups.mapTo(mutableSetOf()) { it.name })
+            when {
+                nameConflict -> markBundledDecided(spec.id)
+                spec.id in visibleIds -> {
+                    if (standardGroup == null) {
+                        val groupId = importCsv(
+                            spec.displayName, spec.language,
+                            loadCsv(spec.assetFileName), appendAtEnd = true,
+                        )
+                        groups += WebStudyGroup(groupId, spec.displayName, 0, spec.language, 0)
+                        dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+                    } else {
+                        dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(standardGroup.id)))
+                    }
+                    dao.putMeta(AppMeta("hidden.${spec.id}", "0"))
+                }
+                standardGroup != null -> {
+                    dao.putMeta(AppMeta("hidden.${spec.id}", standardGroup.id.toString()))
+                    dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(standardGroup.id)))
+                }
+                else -> {
+                    // Not imported and not checked: declined for now,
+                    // still addable later from this screen.
+                    dao.putMeta(AppMeta("hidden.${spec.id}", "0"))
+                    markBundledDecided(spec.id)
+                }
+            }
+            onProgress(index + 1, BundledGroupCatalog.all.size)
         }
         markSetupCompleted()
     }
@@ -124,11 +224,12 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     ): Boolean {
         val spec = BundledGroupCatalog.all.firstOrNull { it.id == specId } ?: return false
         if (spec.isPresentIn(dao.getGroups().mapTo(mutableSetOf()) { it.name })) {
-            dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+            markBundledDecided(spec.id)
             return false
         }
-        importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
-        dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
+        val groupId = importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
+        dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+        dao.putMeta(AppMeta("hidden.${spec.id}", "0"))
         return true
     }
 
@@ -273,6 +374,10 @@ data class SetupInfo(
     val pendingBundledIds: Set<String> = emptySet(),
     val addedBundledIds: Set<String> = emptySet(),
     val nameConflictBundledIds: Set<String> = emptySet(),
+    // Imported standard books currently hidden from the dashboard
+    // (management screen). Their groups and history are kept.
+    val hiddenBundledIds: Set<String> = emptySet(),
+    val hiddenGroupIds: Set<Long> = emptySet(),
 ) {
     val isExistingUser: Boolean get() = hasGroups || hasBundledMarker
 
@@ -293,6 +398,13 @@ data class SetupInfo(
 
 private const val SETUP_STARTED_KEY = "setup.started"
 private const val SETUP_COMPLETED_KEY = "setup.completed"
+
+// bundled.<id> marker values: "1" = decided without an imported
+// group (declined / name conflict / pre-existing book), or
+// "group:<id>" = the group this app imported for the catalog entry.
+private fun bundledGroupMarker(groupId: Long): String = "group:$groupId"
+private fun bundledMarkerGroupId(marker: String?): Long? =
+    marker?.removePrefix("group:")?.takeIf { marker.startsWith("group:") }?.toLongOrNull()
 
 data class ImportedArchiveGroup(
     val name: String,
