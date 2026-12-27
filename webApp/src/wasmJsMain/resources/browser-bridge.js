@@ -339,7 +339,7 @@
     applyTheme(dark) {
       document.documentElement.style.colorScheme = dark ? "dark" : "light";
       document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-        meta.setAttribute("content", dark ? "#131311" : "#f7f7f4");
+        meta.setAttribute("content", dark ? "#000000" : "#fafafa");
       });
     },
     removeLoading() { document.getElementById("loading")?.remove(); }

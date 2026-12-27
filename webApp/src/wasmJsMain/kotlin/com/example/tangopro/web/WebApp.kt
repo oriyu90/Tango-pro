@@ -85,82 +85,100 @@ import com.example.tangopro.web.generated.resources.Res
 import com.example.tangopro.web.generated.resources.tango_pro_unicode
 import org.jetbrains.compose.resources.Font
 
-// Modern, quiet palette: warm neutral surfaces, ink primary actions, and a
-// single green accent reserved for progress / correct answers. Every
-// foreground/background pair below is chosen for readable contrast in both
-// themes (the previous scheme paired black text with saturated containers).
+// Modern monochrome design system. Dark is the lead theme: a true black
+// background, white text, and surface layers stepped up in neutral gray so
+// hierarchy comes from tone and hairline borders, not color. Green, amber,
+// and red are reserved for progress / correct / vague / error meaning only.
+// Light mirrors the same roles in neutral gray so both themes stay legible.
 private val TangoLight = lightColorScheme(
-    primary = Color(0xFF1B1B18),
+    primary = Color(0xFF000000),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE9E9E2),
-    onPrimaryContainer = Color(0xFF1B1B18),
-    secondary = Color(0xFF1E7A46),
+    primaryContainer = Color(0xFFECECEF),
+    onPrimaryContainer = Color(0xFF000000),
+    secondary = Color(0xFF15803D),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDFF0E3),
-    onSecondaryContainer = Color(0xFF123D23),
-    tertiary = Color(0xFF9A6A00),
+    secondaryContainer = Color(0xFFDCFCE7),
+    onSecondaryContainer = Color(0xFF14532D),
+    tertiary = Color(0xFFB45309),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFF6E8C8),
-    onTertiaryContainer = Color(0xFF4A3400),
-    background = Color(0xFFF7F7F4),
-    onBackground = Color(0xFF1B1B18),
+    tertiaryContainer = Color(0xFFFEF3C7),
+    onTertiaryContainer = Color(0xFF78350F),
+    background = Color(0xFFFAFAFA),
+    onBackground = Color(0xFF09090B),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1B1B18),
-    surfaceVariant = Color(0xFFEEEEe8),
-    onSurfaceVariant = Color(0xFF5C5C55),
-    outline = Color(0xFFC9C9C0),
-    outlineVariant = Color(0xFFE1E1D8),
-    error = Color(0xFFB3261E),
+    onSurface = Color(0xFF09090B),
+    surfaceVariant = Color(0xFFF4F4F5),
+    onSurfaceVariant = Color(0xFF52525B),
+    outline = Color(0xFFA1A1AA),
+    outlineVariant = Color(0xFFE4E4E7),
+    error = Color(0xFFDC2626),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF5F1410),
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D),
+    inverseSurface = Color(0xFF18181B),
+    inverseOnSurface = Color(0xFFFAFAFA),
+    scrim = Color(0xFF000000),
 )
 
 private val TangoDark = darkColorScheme(
-    primary = Color(0xFFF2F2EC),
-    onPrimary = Color(0xFF1B1B18),
-    primaryContainer = Color(0xFF2C2C28),
-    onPrimaryContainer = Color(0xFFF2F2EC),
-    secondary = Color(0xFF7FCB9B),
-    onSecondary = Color(0xFF0E2E1B),
-    secondaryContainer = Color(0xFF1C3A28),
-    onSecondaryContainer = Color(0xFFDFF0E3),
-    tertiary = Color(0xFFE3C878),
-    onTertiary = Color(0xFF3A2C00),
-    tertiaryContainer = Color(0xFF3D3418),
-    onTertiaryContainer = Color(0xFFF6E8C8),
-    background = Color(0xFF131311),
-    onBackground = Color(0xFFF2F2EC),
-    surface = Color(0xFF1D1D1A),
-    onSurface = Color(0xFFF2F2EC),
-    surfaceVariant = Color(0xFF2A2A26),
-    onSurfaceVariant = Color(0xFFB8B8AE),
-    outline = Color(0xFF4A4A44),
-    outlineVariant = Color(0xFF33332E),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
-    errorContainer = Color(0xFF4A1D1A),
-    onErrorContainer = Color(0xFFF9DEDC),
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF27272A),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = Color(0xFF4ADE80),
+    onSecondary = Color(0xFF052E16),
+    secondaryContainer = Color(0xFF14532D),
+    onSecondaryContainer = Color(0xFFBBF7D0),
+    tertiary = Color(0xFFFBBF24),
+    onTertiary = Color(0xFF451A03),
+    tertiaryContainer = Color(0xFF451A03),
+    onTertiaryContainer = Color(0xFFFDE68A),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF0A0A0B),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF18181B),
+    onSurfaceVariant = Color(0xFFA1A1AA),
+    outline = Color(0xFF3F3F46),
+    outlineVariant = Color(0xFF27272A),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF450A0A),
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFECACA),
+    inverseSurface = Color(0xFFFAFAFA),
+    inverseOnSurface = Color(0xFF09090B),
+    scrim = Color(0xFF000000),
 )
 
+// One shape scale for every card, button, field, chip, and dialog.
 private val TangoShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-// Shared layout constants so every screen uses the same rhythm.
-private val ContentMaxWidth = 760.dp
+// Shared layout rhythm: one content column width, one page gutter, one
+// card padding, and one control height across dashboard, words, study,
+// and summary so screens feel like a single surface at any viewport.
+private val ContentMaxWidth = 720.dp
 private val StudyMaxWidth = 720.dp
-private val StudyWideMaxWidth = 1020.dp
+private val StudyWideMaxWidth = 1040.dp
+private val WordsMaxWidth = 880.dp
+private val DialogMaxWidth = 520.dp
+private val PageGutter = 20.dp
+private val PageGutterCompact = 16.dp
+private val CardPadding = 18.dp
+private val ControlHeight = 48.dp
+private val PrimaryControlHeight = 52.dp
 
 @Composable
 private fun neutralOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
     contentColor = MaterialTheme.colorScheme.onSurface,
     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
 )
+
 
 @Composable
 private fun neutralTextButtonColors() = ButtonDefaults.textButtonColors(
@@ -208,8 +226,8 @@ fun TangoWebApp(state: WebAppState) {
 @Composable
 fun DatabaseLockedScreen() {
     TangoTheme(darkTheme = prefersDarkTheme()) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp), Alignment.Center) {
-            OutlinedCard(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(PageGutter), Alignment.Center) {
+            OutlinedCard(Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()) {
                 Column(Modifier.padding(24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
                     Text("Tango pro は別のタブで開いています", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
@@ -308,7 +326,7 @@ private fun Dashboard(state: WebAppState) {
                 var showGroups by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 12.dp),
                         Arrangement.SpaceBetween,
                         Alignment.CenterVertically,
                     ) {
@@ -341,7 +359,7 @@ private fun GroupRail(
     Column(
         modifier
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 14.dp, vertical = 16.dp),
+            .padding(horizontal = PageGutterCompact, vertical = PageGutter),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             if (showTitle) {
@@ -437,7 +455,7 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
         Column(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 18.dp),
+                .padding(horizontal = PageGutter, vertical = PageGutter),
             Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -456,7 +474,7 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                 SimpleProgressCard(state)
                 OutlinedButton(
                     onClick = { showStudyOptions = !showStudyOptions },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(if (showStudyOptions) "出題設定を閉じる" else "出題設定を開く") }
                 if (showStudyOptions) StudyOptions(state)
@@ -466,7 +484,7 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
             }
             Button(
                 onClick = state::startStudy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
                 enabled = state.words.isNotEmpty(),
                 shape = MaterialTheme.shapes.medium,
             ) { Text("学習を始める", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
@@ -514,7 +532,7 @@ private fun ActionGrid(
                         val destructive = label == destructiveLabel
                         OutlinedButton(
                             onClick = action,
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                             colors = if (destructive) {
                                 ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                             } else {
@@ -539,12 +557,12 @@ private fun ExternalWebsiteFooter() {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             TextButton(
                 onClick = { openExternalWebsite("https://yukiorita.pages.dev/") },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                 colors = neutralTextButtonColors(),
             ) { Text("開発者サイトを開く", fontSize = 13.sp, textAlign = TextAlign.Center) }
             TextButton(
                 onClick = { openExternalWebsite("https://yukiorita.pages.dev/projects/tango-pro/") },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                 colors = neutralTextButtonColors(),
             ) { Text("Tango pro ホームページを開く", fontSize = 13.sp, textAlign = TextAlign.Center) }
         }
@@ -556,7 +574,7 @@ private fun ExternalWebsiteFooter() {
 private fun ProgressCard(state: WebAppState) {
     val total = state.words.size.coerceAtLeast(1)
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("学習状況", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("${state.learned * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
@@ -581,7 +599,7 @@ private fun SimpleProgressCard(state: WebAppState) {
     val total = state.words.size.coerceAtLeast(1)
     val studied = state.words.count { it.studyCount > 0 }
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("学習進捗", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("${studied * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
@@ -613,7 +631,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun StudyOptions(state: WebAppState) {
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
             Text("出題設定", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             SectionLabel("回答方法")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -664,7 +682,7 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = "$label: $selected" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight).semantics { contentDescription = "$label: $selected" },
                 colors = neutralOutlinedButtonColors(),
             ) {
                 Text(selected, Modifier.weight(1f), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -680,7 +698,7 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
 @Composable
 private fun StorageCard(state: WebAppState) {
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(3.dp)) {
             Text("保存先: この端末のブラウザ (SQLite / OPFS)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(
                 when (state.persistentStorage) {
@@ -834,9 +852,9 @@ private fun ConfirmDialog(title: String, message: String, confirm: () -> Unit, d
 private fun WordEditor(state: WebAppState) {
     var editing by remember { mutableStateOf<WordRecord?>(null) }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 860.dp).fillMaxWidth().fillMaxHeight()) {
+        Column(Modifier.widthIn(max = WordsMaxWidth).fillMaxWidth().fillMaxHeight()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 12.dp),
                 Arrangement.spacedBy(10.dp),
                 Alignment.CenterVertically,
             ) {
@@ -850,7 +868,7 @@ private fun WordEditor(state: WebAppState) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(state.words, key = { it.id }) { word ->
@@ -912,12 +930,12 @@ private fun StudyScreen(state: WebAppState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
         val wide = maxWidth >= 900.dp && maxWidth > maxHeight
-        val edgePadding = if (phone) 14.dp else 20.dp
+        val edgePadding = if (phone) PageGutterCompact else PageGutter
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = if (wide) StudyWideMaxWidth else StudyMaxWidth)
                     .fillMaxWidth().fillMaxHeight()
-                    .padding(horizontal = edgePadding, vertical = 12.dp),
+                    .padding(horizontal = edgePadding, vertical = 16.dp),
                 Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -1054,7 +1072,7 @@ private fun AnswerArea(
             )
             Button(
                 { state.submitAnswer(typed) },
-                Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
                 enabled = typed.isNotBlank(),
                 shape = MaterialTheme.shapes.medium,
             ) { Text("判定する", fontWeight = FontWeight.Bold) }
@@ -1121,7 +1139,7 @@ private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: Stri
     val shape = MaterialTheme.shapes.medium
     Box(
         modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = PrimaryControlHeight)
             .clip(shape)
             .background(containerColor)
             .border(
@@ -1152,7 +1170,7 @@ private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: Stri
 private fun NextQuestionButton(state: WebAppState) {
     Button(
         state::nextQuestion,
-        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
         shape = MaterialTheme.shapes.medium,
     ) {
         Text("次へ →", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1161,8 +1179,8 @@ private fun NextQuestionButton(state: WebAppState) {
 
 @Composable
 private fun SummaryScreen(state: WebAppState) {
-    Box(Modifier.fillMaxSize().padding(20.dp), Alignment.Center) {
-        OutlinedCard(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+    Box(Modifier.fillMaxSize().padding(PageGutter), Alignment.Center) {
+        OutlinedCard(Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()) {
             Column(Modifier.padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                 Text("学習完了", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Text("${state.score} / ${state.questions.size}", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
@@ -1170,12 +1188,12 @@ private fun SummaryScreen(state: WebAppState) {
                     "正答率 ${state.score * 100 / state.questions.size.coerceAtLeast(1)}%",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(state::startStudy, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.medium) {
+                Button(state::startStudy, Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight), shape = MaterialTheme.shapes.medium) {
                     Text("同じ条件でもう一度", fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     state::showDashboard,
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Modifier.fillMaxWidth().heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
                 ) { Text("ダッシュボードへ") }
             }
