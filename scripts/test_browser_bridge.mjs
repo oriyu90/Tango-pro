@@ -176,6 +176,20 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
 }
 
 {
+  // Pause before start, resume after the watchdog deadline: the stuck
+  // utterance must still be reported instead of hanging forever.
+  const test = createBridge([english]);
+  const statuses = [];
+  test.bridge.speakAndWait("hello", "en-US", 0.5, status => statuses.push(status));
+  test.bridge.pauseSpeech();
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.deepEqual(statuses, [], "paused speech must not time out");
+  test.bridge.resumeSpeech();
+  await new Promise(resolve => setTimeout(resolve, 3300));
+  assert.deepEqual(statuses, ["not-started"]);
+}
+
+{
   const test = createBridge([japanese, english]);
   const info = test.bridge.speechInfo();
   assert.match(info, /voices: 2/);

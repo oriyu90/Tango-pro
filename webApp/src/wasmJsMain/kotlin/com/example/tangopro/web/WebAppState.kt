@@ -167,7 +167,7 @@ class WebAppState(
                 }
                 requestPersistentStorage { persistentStorage = it }
             } catch (error: Throwable) {
-                notice = strings.initFailed(error.message ?: error::class.simpleName ?: "")
+                notice = strings.initFailed(localizedErrorText(uiLanguage, error))
             } finally {
                 isBusy = false
                 removeLoading()
@@ -342,7 +342,7 @@ class WebAppState(
                 val filename = "${safeFilename(group.name)}.csv"
                 shareTextFile(filename, csv, "text/csv;charset=utf-8")
             } catch (error: Throwable) {
-                notice = strings.csvExportFailed(error.message ?: "")
+                notice = strings.csvExportFailed(localizedErrorText(uiLanguage, error))
             }
         }
     }
@@ -359,7 +359,7 @@ class WebAppState(
     fun importStudyArchive() {
         pickStudyArchive { entriesJson, error ->
             if (error.isNotBlank()) {
-                notice = strings.archiveOpenFailed(error)
+                notice = strings.archiveOpenFailed(localizedErrorText(uiLanguage, error))
                 return@pickStudyArchive
             }
             scope.launch {
@@ -380,7 +380,7 @@ class WebAppState(
                 repository.updateGroup(updated)
                 selectedGroup = updated
                 notice = strings.groupUpdated
-            } catch (error: Throwable) { notice = strings.updateFailed(error.message ?: "") }
+            } catch (error: Throwable) { notice = strings.updateFailed(localizedErrorText(uiLanguage, error)) }
         }
     }
 
@@ -388,7 +388,7 @@ class WebAppState(
         if (word.term.isBlank() || word.meaning.isBlank()) return
         scope.launch {
             try { repository.updateWord(word); notice = strings.wordUpdated }
-            catch (error: Throwable) { notice = strings.updateFailed(error.message ?: "") }
+            catch (error: Throwable) { notice = strings.updateFailed(localizedErrorText(uiLanguage, error)) }
         }
     }
 
@@ -408,7 +408,7 @@ class WebAppState(
         val group = selectedGroup ?: return
         scope.launch {
             try { repository.resetProgress(group.id); notice = strings.progressResetDone }
-            catch (error: Throwable) { notice = strings.resetFailed(error.message ?: "") }
+            catch (error: Throwable) { notice = strings.resetFailed(localizedErrorText(uiLanguage, error)) }
         }
     }
 
@@ -448,7 +448,7 @@ class WebAppState(
         playTone(correct, soundVolume)
         scope.launch {
             try { repository.recordResult(question.word.id, correct) }
-            catch (error: Throwable) { notice = strings.resultSaveFailed(error.message ?: "") }
+            catch (error: Throwable) { notice = strings.resultSaveFailed(localizedErrorText(uiLanguage, error)) }
         }
     }
 
@@ -463,7 +463,7 @@ class WebAppState(
         playTone(false, soundVolume)
         scope.launch {
             try { repository.recordResult(question.word.id, false) }
-            catch (error: Throwable) { notice = strings.resultSaveFailed(error.message ?: "") }
+            catch (error: Throwable) { notice = strings.resultSaveFailed(localizedErrorText(uiLanguage, error)) }
         }
     }
 
@@ -627,7 +627,8 @@ class WebAppState(
                     break
                 }
                 if (single) break
-                delay(MISTAKES_WORD_PAUSE_MS)
+                pauseAwareDelay(MISTAKES_WORD_PAUSE_MS)
+                awaitPlaylistResumed()
                 index += 1
             }
             if (generation == mistakesPlaylistGeneration) stopMistakesPlaylist()
@@ -636,12 +637,30 @@ class WebAppState(
 
     // Returns a failure status, or null when the word was read (or there
     // was nothing to read in one of the two parts).
+    // Pause must also hold between utterances: while paused, do not
+    // start the next word/meaning even if the inter-word delay elapsed.
+    private suspend fun awaitPlaylistResumed() {
+        while (mistakesPlaylistPaused && mistakesPlaylistActive) delay(100)
+    }
+
+    private suspend fun pauseAwareDelay(totalMs: Long) {
+        var elapsed = 0L
+        while (elapsed < totalMs) {
+            awaitPlaylistResumed()
+            val step = minOf(50L, totalMs - elapsed)
+            delay(step)
+            if (!mistakesPlaylistPaused) elapsed += step
+        }
+    }
+
     private suspend fun speakMistakeWord(word: WordRecord, termLanguage: String?, volume: Double): String? {
+        awaitPlaylistResumed()
         if (termLanguage != null && word.term.isNotBlank()) {
             val status = speakAndWaitSuspend(word.term, termLanguage, volume)
             if (status.isNotEmpty()) return status
-            delay(MISTAKES_TERM_MEANING_PAUSE_MS)
+            pauseAwareDelay(MISTAKES_TERM_MEANING_PAUSE_MS)
         }
+        awaitPlaylistResumed()
         if (word.meaning.isNotBlank()) {
             val status = speakAndWaitSuspend(word.meaning, "ja-JP", volume)
             if (status.isNotEmpty()) return status
@@ -696,7 +715,7 @@ class WebAppState(
         isBusy = true
         bootstrapProgress = label
         try { block() }
-        catch (error: Throwable) { notice = error.message ?: strings.genericFailure }
+        catch (error: Throwable) { notice = localizedErrorText(uiLanguage, error).ifBlank { strings.genericFailure } }
         finally { isBusy = false }
     }
 

@@ -29,6 +29,18 @@ class UiLanguageTest {
     }
 
     @Test
+    fun errorCodesLocalize() {
+        UiLanguage.entries.forEach { language ->
+            val text = localizedErrorText(language, WebError("no-valid-words"))
+            assertTrue(text.isNotBlank() && text != "no-valid-words", language.code)
+        }
+        assertEquals("No valid words found. Check columns 1 and 2.",
+            localizedErrorText(UiLanguage.EN, "no-valid-words"))
+        // Unknown errors pass through unchanged.
+        assertEquals("HTTP 404", localizedErrorText(UiLanguage.EN, "HTTP 404"))
+    }
+
+    @Test
     fun timeLimitOptionsIncludeNone() {
         assertTrue(0 in TIME_LIMIT_OPTIONS)
         assertTrue(TIME_LIMIT_OPTIONS.all { it == 0 || it in 5..60 })

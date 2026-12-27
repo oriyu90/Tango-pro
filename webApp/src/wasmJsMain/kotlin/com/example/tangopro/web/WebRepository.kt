@@ -128,8 +128,8 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
             if (term.isBlank() || meaning.isBlank()) return@mapNotNull null
             listOf(term, meaning, fields.getOrElse(2) { "" }.trim(), fields.getOrElse(3) { "" }.trim())
         }
-        require(rows.isNotEmpty()) { "有効な単語がありません。1列目と2列目を確認してください。" }
-        require(name.isNotBlank() && name.length <= 200) { "単語帳名が不正です。" }
+        require(rows.isNotEmpty()) { "no-valid-words" }
+        require(name.isNotBlank() && name.length <= 200) { "invalid-wordbook-name" }
         val normalizedLanguage = StudyLanguage.normalize(language)
         return database.withWriteTransaction {
             val groups = dao.getGroups()
@@ -170,7 +170,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     suspend fun resetProgress(groupId: Long) = dao.resetProgress(groupId)
 
     suspend fun recordResult(wordId: Long, correct: Boolean) {
-        check(dao.recordStudyResult(wordId, correct, epochMillis().toLong()) == 1) { "学習結果を保存できませんでした。" }
+        check(dao.recordStudyResult(wordId, correct, epochMillis().toLong()) == 1) { "result-save-failed" }
     }
 
     suspend fun exportCsv(groupId: Long): String = CsvCodec.serializeRows(
@@ -179,7 +179,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
 
     suspend fun combine(groupIds: List<Long>, name: String, language: String): Long {
         val ids = groupIds.distinct()
-        require(ids.size >= 2) { "2冊以上を選択してください。" }
+        require(ids.size >= 2) { "select-two-or-more" }
         val rows = ids.flatMap { dao.getWords(it) }
             .distinctBy { listOf(it.english, it.japanese, it.tag, it.pronunciation) }
         val csv = CsvCodec.serializeRows(rows.map { listOf(it.english, it.japanese, it.tag, it.pronunciation) })
@@ -238,7 +238,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
 
     companion object {
         fun open(databaseName: String = "tango-pro.db"): WebRepository {
-            require(databaseName.isNotBlank() && '/' !in databaseName && '\\' !in databaseName) { "データベース名が不正です。" }
+            require(databaseName.isNotBlank() && '/' !in databaseName && '\\' !in databaseName) { "invalid-database-name" }
             val builder = if (databaseName == ":memory:") {
                 Room.inMemoryDatabaseBuilder<TangoWebDatabase>()
             } else {

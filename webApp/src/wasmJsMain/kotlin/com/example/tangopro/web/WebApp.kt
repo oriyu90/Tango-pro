@@ -3,6 +3,7 @@ package com.example.tangopro.web
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -315,7 +317,11 @@ private fun TangoTheme(
 @Composable
 private fun BusyOverlay(label: String) {
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
+        Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f))
+            // Consume all pointer input so buttons underneath cannot be
+            // pressed while work is in progress (double execution guard).
+            .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
         Card(shape = MaterialTheme.shapes.large) {
@@ -427,8 +433,9 @@ private fun SetupScreen(state: WebAppState) {
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (state.groups.isNotEmpty()) {
-                            Text(s.setupOwnAdded(state.groups.size), fontSize = 13.sp)
+                        val ownAddedCount = state.groups.count { it.name !in catalog.map { spec -> spec.displayName }.toSet() }
+                        if (ownAddedCount > 0) {
+                            Text(s.setupOwnAdded(ownAddedCount), fontSize = 13.sp)
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -642,7 +649,11 @@ private fun GroupRail(
         }
         Spacer(Modifier.height(10.dp))
         // Tape + round-color legend so the sidebar encoding is readable.
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             LegendDot(TapeLearned, s.learned)
             LegendDot(TapeVague, s.vague)
             LegendDot(TapeWrong, s.wrong)
@@ -1418,10 +1429,15 @@ private fun StudyScreen(state: WebAppState) {
     }
     LaunchedEffect(state.currentIndex, state.checked, state.timeLimitSeconds) {
         if (state.timeLimitSeconds > 0 && !state.checked) {
+            // Wall-clock deadline so background-tab timer throttling does
+            // not extend the limit; remaining is derived, not decremented.
+            val deadline = epochMillis() + state.timeLimitSeconds * 1000.0
             remaining = state.timeLimitSeconds
-            while (remaining > 0 && !state.checked) {
-                delay(1000)
-                remaining -= 1
+            while (!state.checked) {
+                val leftMs = deadline - epochMillis()
+                remaining = kotlin.math.ceil(leftMs / 1000.0).toInt().coerceAtLeast(0)
+                if (leftMs <= 0) break
+                delay(minOf(250.0, leftMs).toLong().coerceAtLeast(1))
             }
             if (!state.checked && remaining <= 0) state.timeoutAnswer()
         }

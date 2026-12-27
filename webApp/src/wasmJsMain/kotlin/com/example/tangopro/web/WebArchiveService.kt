@@ -23,12 +23,12 @@ private val hashPattern = Regex("[0-9a-f]{64}")
 class WebArchiveService(private val repository: WebRepository) {
     suspend fun export(filename: String = "tango-pro-study-records.zip") {
         val groups = repository.groupsDirect()
-        require(groups.size <= 500) { "単語帳は最大500冊までです。" }
+        require(groups.size <= 500) { "too-many-wordbooks" }
         val entries = mutableListOf<JsonElement>()
         val manifests = mutableListOf<JsonElement>()
         groups.forEachIndexed { index, group ->
             val words = repository.wordsDirect(group.id)
-            require(words.size <= 100_000) { "1冊あたり最大100,000語までです。" }
+            require(words.size <= 100_000) { "too-many-words" }
             val id = "group-${(index + 1).toString().padStart(4, '0')}"
             val csvPath = "groups/$id/words.csv"
             val progressPath = "groups/$id/progress.json"
@@ -77,20 +77,20 @@ class WebArchiveService(private val repository: WebRepository) {
 
 internal suspend fun validateArchiveEntries(entriesJson: String): List<ImportedArchiveGroup> {
     val listed = Json.parseToJsonElement(entriesJson).jsonArray
-    require(listed.size <= 1_001) { "ZIP内のファイル数が上限を超えています。" }
+    require(listed.size <= 1_001) { "archive-invalid" }
     val entries = linkedMapOf<String, String>()
     listed.forEach { element ->
         val item = element.jsonObject
         val path = item.string("path")
         validateArchivePath(path)
-        require(entries.put(path, item.string("text")) == null) { "ZIP内のファイル名が重複しています。" }
+        require(entries.put(path, item.string("text")) == null) { "archive-invalid" }
     }
-    val manifest = Json.parseToJsonElement(entries["manifest.json"] ?: error("manifest.jsonがありません。")).jsonObject
-    require(manifest.string("format") == ARCHIVE_FORMAT) { "Tango proの学習記録ZIPではありません。" }
-    require(manifest.number("version") == ARCHIVE_VERSION) { "未対応のZIP形式versionです。" }
-    require(manifest.longNumber("exportedAtEpochMillis") >= 0) { "書き出し日時が不正です。" }
+    val manifest = Json.parseToJsonElement(entries["manifest.json"] ?: error("archive-invalid")).jsonObject
+    require(manifest.string("format") == ARCHIVE_FORMAT) { "archive-not-tango" }
+    require(manifest.number("version") == ARCHIVE_VERSION) { "archive-version" }
+    require(manifest.longNumber("exportedAtEpochMillis") >= 0) { "archive-invalid" }
     val groups = manifest.array("groups")
-    require(groups.size <= 500) { "単語帳数が上限を超えています。" }
+    require(groups.size <= 500) { "archive-invalid" }
     val expected = mutableSetOf("manifest.json")
     val ids = mutableSetOf<String>()
     val validated = groups.map { element ->
@@ -101,27 +101,27 @@ internal suspend fun validateArchiveEntries(entriesJson: String): List<ImportedA
         val csvPath = item.string("csvPath")
         val progressPath = item.string("progressPath")
         val expectedHash = item.string("csvSha256")
-        require(groupIdPattern.matches(id) && ids.add(id)) { "単語帳IDが不正または重複しています。" }
-        require(name.isNotBlank() && name.length <= 200) { "単語帳名が不正です。" }
-        require(language in StudyLanguage.supportedCodes) { "未対応の言語です。" }
-        require(csvPath == "groups/$id/words.csv" && progressPath == "groups/$id/progress.json") { "archive pathが不正です。" }
-        require(hashPattern.matches(expectedHash)) { "CSV hashが不正です。" }
+        require(groupIdPattern.matches(id) && ids.add(id)) { "archive-invalid" }
+        require(name.isNotBlank() && name.length <= 200) { "invalid-wordbook-name" }
+        require(language in StudyLanguage.supportedCodes) { "archive-invalid" }
+        require(csvPath == "groups/$id/words.csv" && progressPath == "groups/$id/progress.json") { "archive-invalid" }
+        require(hashPattern.matches(expectedHash)) { "archive-invalid" }
         expected += csvPath
         expected += progressPath
-        val csv = entries[csvPath] ?: error("CSVが不足しています。")
-        require(sha256(csv) == expectedHash) { "CSVのSHA-256が一致しません。" }
+        val csv = entries[csvPath] ?: error("archive-invalid")
+        require(sha256(csv) == expectedHash) { "archive-hash-mismatch" }
         val rows = CsvCodec.parse(csv, 100_000)
-        require(rows.all { it.size == 4 && it[0].isNotBlank() && it[1].isNotBlank() }) { "アーカイブCSVは4列の有効な単語データである必要があります。" }
-        require(CsvCodec.serializeRows(rows) == csv) { "CSVがTango proの正規形式ではありません。" }
-        val progress = Json.parseToJsonElement(entries[progressPath] ?: error("学習記録が不足しています。")).jsonObject
-        require(progress.number("version") == ARCHIVE_VERSION && progress.string("csvSha256") == expectedHash) { "学習記録とCSVの形式が一致しません。" }
+        require(rows.all { it.size == 4 && it[0].isNotBlank() && it[1].isNotBlank() }) { "archive-invalid" }
+        require(CsvCodec.serializeRows(rows) == csv) { "archive-invalid" }
+        val progress = Json.parseToJsonElement(entries[progressPath] ?: error("archive-invalid")).jsonObject
+        require(progress.number("version") == ARCHIVE_VERSION && progress.string("csvSha256") == expectedHash) { "archive-invalid" }
         val records = progress.array("records").map { it.jsonObject }.sortedBy { it.number("row") }
-        require(records.size == rows.size && records.indices.all { records[it].number("row") == it }) { "CSVと学習記録の行番号が一致しません。" }
+        require(records.size == rows.size && records.indices.all { records[it].number("row") == it }) { "archive-invalid" }
         val words = rows.mapIndexed { row, fields ->
             val record = records[row]
             val count = record.number("studyCount")
             val studiedAt = record.longNumber("lastStudiedAt")
-            require(count >= 0 && studiedAt >= 0) { "学習記録に負の値があります。" }
+            require(count >= 0 && studiedAt >= 0) { "archive-invalid" }
             WebWord(
                 groupId = 0, english = fields[0], japanese = fields[1], tag = fields[2], pronunciation = fields[3],
                 studyCount = count, isCorrectLast = record.boolean("isCorrectLast"), lastStudiedAt = studiedAt,
@@ -129,13 +129,13 @@ internal suspend fun validateArchiveEntries(entriesJson: String): List<ImportedA
         }
         ImportedArchiveGroup(name, language, words, csv)
     }
-    require(entries.keys == expected) { "manifestにないファイル、または不足ファイルがあります。" }
+    require(entries.keys == expected) { "archive-invalid" }
     return validated
 }
 
 private fun validateArchivePath(path: String) {
-    require(path.isNotBlank() && !path.startsWith('/') && '\\' !in path) { "ZIP entry pathが不正です。" }
-    require(path.split('/').none { it.isBlank() || it == "." || it == ".." }) { "ZIP entry pathが不正です。" }
+    require(path.isNotBlank() && !path.startsWith('/') && '\\' !in path) { "archive-invalid" }
+    require(path.split('/').none { it.isBlank() || it == "." || it == ".." }) { "archive-invalid" }
 }
 
 private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content

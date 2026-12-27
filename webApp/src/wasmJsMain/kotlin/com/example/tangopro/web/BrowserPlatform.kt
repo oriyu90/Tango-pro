@@ -138,13 +138,13 @@ external fun epochMillis(): Double
 suspend fun fetchBundledCsv(fileName: String): String = suspendCoroutine { continuation ->
     loadBundledText(fileName) { text, error ->
         if (error.isBlank()) continuation.resume(text)
-        else continuation.resumeWithException(IllegalStateException("組み込み単語帳を取得できませんでした: $error"))
+        else continuation.resumeWithException(WebError("bundled-load-failed", error))
     }
 }
 
 suspend fun sha256(text: String): String = suspendCoroutine { continuation ->
     directHashTextAsync(text) { hash, error ->
         if (error.isBlank()) continuation.resume(hash)
-        else continuation.resumeWithException(IllegalStateException("SHA-256を計算できませんでした: $error"))
+        else continuation.resumeWithException(WebError("sha256-failed", error))
     }
 }

@@ -78,7 +78,7 @@
     const settleDone = status => {
       if (doneSettled) return;
       doneSettled = true;
-      clearTimeout(watchdog);
+      clearInterval(watchdog);
       clearInterval(resumeTimer);
       // A superseded request reports "canceled" so playlist coroutines
       // waiting on completion never hang; the caller decides whether
@@ -115,14 +115,27 @@
     // speak, firing no event at all. Surface that instead of failing mute.
     // Note: synth.speaking is true on some engines even when no audio is
     // produced, so it must not suppress this check.
-    const watchdog = setTimeout(() => {
-      if (!started && !speechUserPaused) {
+    // Poll instead of a single timeout: if the user pauses before speech
+    // starts and resumes after the deadline, a one-shot watchdog would
+    // already have fired (and done nothing), leaving playback stuck
+    // forever with no notice. Count only unpaused time toward the limit.
+    let watchdogWaitedMs = 0;
+    const watchdog = setInterval(() => {
+      if (started || settled || doneSettled || requestId !== speechRequestId) {
+        clearInterval(watchdog);
+        return;
+      }
+      if (speechUserPaused) return;
+      watchdogWaitedMs += 250;
+      if (watchdogWaitedMs >= 3000) {
+        clearInterval(watchdog);
         try { synth.cancel(); } catch { /* already idle */ }
         const status = voice ? "not-started" : "no-voice";
         settle(status);
         settleDone(status);
       }
-    }, 3000);
+    }, 250);
+    watchdog.unref?.(); // Node test harness only; no-op in browsers
 
     // Chromium can silently drop an utterance queued in the same tick as
     // cancel(), so only cancel when something is actually queued, and give
