@@ -1,0 +1,51 @@
+name: Web bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "webApp/**"
+      - "shared/**"
+      - "sqliteWasmWorker/**"
+      - "scripts/run_web_tests.sh"
+      - "scripts/stage_web_for_pages.sh"
+      - ".github/workflows/web-bundle.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+
+      - name: Build and run Web tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: bash scripts/run_web_tests.sh
+
+      - name: Upload Web distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: tango-pro-web-distribution
+          path: webApp/build/dist/wasmJs/productionExecutable
+          if-no-files-found: error
+          retention-days: 14
