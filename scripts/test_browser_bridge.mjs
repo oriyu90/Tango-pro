@@ -72,6 +72,8 @@ const english = { name: "English", lang: "en-US", default: false, localService: 
 const englishDefault = { name: "English default", lang: "en_US", default: true, localService: false };
 const british = { name: "British", lang: "en-GB", default: true, localService: true };
 const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService: true };
+const portugueseBR = { name: "Portuguese Brazil", lang: "pt-BR", default: false, localService: true };
+const portuguesePT = { name: "Portuguese Portugal", lang: "pt-PT", default: true, localService: true };
 
 {
   const test = createBridge([japanese, british, english, englishDefault]);
@@ -195,6 +197,40 @@ const japanese = { name: "Japanese", lang: "ja-JP", default: true, localService:
   assert.match(info, /voices: 2/);
   assert.match(info, /en-US: English \(en-US\)/);
   assert.match(info, /fr-FR: —/);
+  assert.match(info, /pt-BR: —/, "diagnostics must include the pt-BR line");
+}
+
+{
+  // Portuguese: a bare "pt" canonicalizes to pt-BR and the exact
+  // pt-BR voice wins over a pt-PT voice.
+  const test = createBridge([japanese, portuguesePT, portugueseBR]);
+  test.bridge.speak("obrigado", "pt", 0.5);
+  assert.equal(test.spoken.length, 1);
+  assert.equal(test.spoken[0].voice, portugueseBR);
+  assert.equal(test.spoken[0].lang, "pt-BR");
+
+  const info = test.bridge.speechInfo();
+  assert.match(info, /pt-BR: Portuguese Brazil \(pt-BR\)/);
+}
+
+{
+  // Portuguese fallback: with only a pt-PT voice, a pt-BR request
+  // still speaks with the same-language voice.
+  const test = createBridge([japanese, portuguesePT]);
+  test.bridge.speak("obrigado", "pt-BR", 0.5);
+  assert.equal(test.spoken.length, 1);
+  assert.equal(test.spoken[0].voice, portuguesePT);
+  assert.equal(test.spoken[0].lang, "pt-PT");
+}
+
+{
+  // Portuguese with no compatible voice reports no-voice (the app
+  // surfaces this once per language) instead of speaking silently.
+  const test = createBridge([japanese, english]);
+  const statuses = [];
+  test.bridge.speakAndWait("obrigado", "pt-BR", 0.5, status => statuses.push(status));
+  assert.equal(test.spoken.length, 0);
+  assert.deepEqual(statuses, ["no-voice"]);
 }
 
 {

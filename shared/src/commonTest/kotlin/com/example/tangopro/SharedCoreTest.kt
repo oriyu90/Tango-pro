@@ -3,6 +3,8 @@ package com.example.tangopro
 import com.example.tangopro.csv.CsvCodec
 import com.example.tangopro.csv.CsvDecoder
 import com.example.tangopro.domain.AnswerNormalizer
+import com.example.tangopro.domain.BundledGroupCatalog
+import com.example.tangopro.domain.StudyLanguage
 import com.example.tangopro.domain.StudyProgress
 import com.example.tangopro.domain.StudyRound
 import com.example.tangopro.domain.WordTags
@@ -64,6 +66,27 @@ class SharedCoreTest {
         assertEquals(
             listOf("名詞", "動詞", "形容詞"),
             WordTags.allTags(listOf("名詞/動詞", "形容詞", "名詞", "")),
+        )
+    }
+
+    @Test
+    fun bundledCatalogLanguagesAllHaveSpeechTags() {
+        // A catalog language typo would silently fall back to English in
+        // StudyLanguage.fromCode, so every standard deck must resolve to
+        // its own speech tag (Portuguese decks included).
+        assertEquals("pt-BR", StudyLanguage.fromCode("pt").speechTag)
+        assertEquals("fr-FR", StudyLanguage.fromCode("fr").speechTag)
+        assertEquals("zh-CN", StudyLanguage.fromCode("zh").speechTag)
+        assertEquals("en-US", StudyLanguage.fromCode("en").speechTag)
+        for (spec in BundledGroupCatalog.all) {
+            assertTrue(spec.language in StudyLanguage.supportedCodes, spec.id)
+            assertEquals(spec.language, StudyLanguage.fromCode(spec.language).code, spec.id)
+            assertTrue(StudyLanguage.fromCode(spec.language).speechTag != null, spec.id)
+        }
+        val portuguese = BundledGroupCatalog.all.filter { it.language == "pt" }
+        assertEquals(
+            listOf("ポルトガル語入門単語", "ポルトガル語初級単語", "ポルトガル語中級単語"),
+            portuguese.map { it.displayName },
         )
     }
 
