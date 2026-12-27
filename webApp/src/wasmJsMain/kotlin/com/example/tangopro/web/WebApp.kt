@@ -390,7 +390,7 @@ private fun SetupScreen(state: WebAppState) {
                                 s.setupSelectedCount(
                                     catalog.count {
                                         it.id in state.setupAddedIds ||
-                                            (it.id in state.setupSelectedIds && it.displayName !in presentNames)
+                                            (it.id in state.setupSelectedIds && !it.isPresentIn(presentNames))
                                     },
                                     catalog.size,
                                 ),
@@ -412,7 +412,7 @@ private fun SetupScreen(state: WebAppState) {
                                 val inLanguage = catalog.filter { it.language == language }
                                 val chosen = inLanguage.count {
                                     it.id in state.setupAddedIds ||
-                                        (it.id in state.setupSelectedIds && it.displayName !in presentNames)
+                                        (it.id in state.setupSelectedIds && !it.isPresentIn(presentNames))
                                 }
                                 FilterChip(
                                     selected = selectedTab == language,
@@ -444,7 +444,7 @@ private fun SetupScreen(state: WebAppState) {
                             val alreadyAdded = spec.id in state.setupAddedIds
                             // A same-name user book wins: show it as a
                             // name conflict and never replace it.
-                            val nameConflict = !alreadyAdded && spec.displayName in presentNames
+                            val nameConflict = !alreadyAdded && spec.isPresentIn(presentNames)
                             val locked = alreadyAdded || nameConflict
                             val checked = alreadyAdded || (!nameConflict && spec.id in state.setupSelectedIds)
                             Row(
@@ -498,7 +498,7 @@ private fun SetupScreen(state: WebAppState) {
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val ownAddedCount = state.groups.count { it.name !in catalog.map { spec -> spec.displayName }.toSet() }
+                        val ownAddedCount = state.groups.count { group -> catalog.none { spec -> group.name in spec.allNames } }
                         if (ownAddedCount > 0) {
                             Text(s.setupOwnAdded(ownAddedCount), fontSize = 13.sp)
                         }
@@ -547,7 +547,7 @@ private fun BundledWordbooksDialog(state: WebAppState, dismiss: () -> Unit) {
     val s = state.strings
     val presentNames = state.groups.map { it.name }.toSet()
     val missing = com.example.tangopro.domain.BundledGroupCatalog.all
-        .filter { it.displayName !in presentNames }
+        .filter { !it.isPresentIn(presentNames) }
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },

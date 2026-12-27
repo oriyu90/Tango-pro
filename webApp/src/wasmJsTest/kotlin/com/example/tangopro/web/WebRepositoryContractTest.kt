@@ -72,7 +72,7 @@ class WebRepositoryContractTest {
         val names = repository.groupsDirect().map { it.name }
         assertEquals(3, names.size)
         assertTrue("自作" in names)
-        assertTrue("中国語基本単語" in names)
+        assertTrue("中国語入門単語" in names)
         assertTrue("Lv.1中学入門英単語" in names)
 
         info = repository.setupInfo()
@@ -100,7 +100,7 @@ class WebRepositoryContractTest {
         // book untouched and does not show setup again.
         val fakeCsv: suspend (String) -> String = { "bonjour,こんにちは\n" }
         repository.completeSetup(setOf("french_lv1_words"), { _, _ -> }, fakeCsv)
-        assertEquals(setOf("既存", "フランス語基本単語 Lv.1"), repository.groupsDirect().map { it.name }.toSet())
+        assertEquals(setOf("既存", "フランス語入門単語"), repository.groupsDirect().map { it.name }.toSet())
         assertEquals("apple", repository.wordsDirect(customId).single().term)
         info = repository.setupInfo()
         assertTrue(info.setupCompleted)
@@ -120,7 +120,7 @@ class WebRepositoryContractTest {
         assertTrue(skipped.addBundledGroup("basic_chinese", fakeCsv))
         assertFalse(skipped.addBundledGroup("basic_chinese", fakeCsv))
         assertEquals(
-            listOf("中国語基本単語", "自作のみ"),
+            listOf("中国語入門単語", "自作のみ"),
             skipped.groupsDirect().map { it.name }.sorted(),
         )
     }
@@ -156,4 +156,35 @@ class WebRepositoryContractTest {
         assertFalse(info.needsSetup)
     }
 
+
+    @Test
+    fun legacyNamedStandardBookIsNotReofferedOrDuplicated() = runTest {
+        // Existing user who imported the French book under its old name
+        // before the 2026-12-27 renaming: it counts as the same standard
+        // book, is not pending, and is never duplicated or renamed.
+        val repository = WebRepository.open(":memory:")
+        val legacyId = repository.importCsv(
+            "フランス語基本単語 Lv.1",
+            "fr",
+            "bonjour,こんにちは\n",
+        )
+        val word = repository.wordsDirect(legacyId).single()
+        repository.recordResult(word.id, correct = true)
+
+        var info = repository.setupInfo()
+        assertFalse("french_lv1_words" in info.pendingBundledIds)
+        assertTrue("french_lv1_words" in info.nameConflictBundledIds)
+
+        val fakeCsv: suspend (String) -> String = { "salut,やあ\n" }
+        assertFalse(repository.addBundledGroup("french_lv1_words", fakeCsv))
+        repository.completeSetup(setOf("french_lv1_words"), { _, _ -> }, fakeCsv)
+        val groups = repository.groupsDirect()
+        assertEquals(1, groups.size)
+        assertEquals("フランス語基本単語 Lv.1", groups.single().name)
+        assertEquals(1, repository.wordsDirect(legacyId).single().studyCount)
+
+        info = repository.setupInfo()
+        assertTrue("french_lv1_words" in info.addedBundledIds)
+        assertFalse(info.needsSetup)
+    }
 }

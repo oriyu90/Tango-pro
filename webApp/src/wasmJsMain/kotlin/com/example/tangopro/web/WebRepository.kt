@@ -34,7 +34,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
             val marker = "bundled.${spec.id}"
-            if (dao.getMeta(marker) == "1" || spec.displayName in existingNames) {
+            if (dao.getMeta(marker) == "1" || spec.isPresentIn(existingNames)) {
                 dao.putMeta(AppMeta(marker, "1"))
             } else {
                 importCsv(spec.displayName, spec.language, fetchBundledCsv(spec.assetFileName), appendAtEnd = true)
@@ -65,7 +65,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
             if (dao.getMeta("bundled.${spec.id}") == "1") decidedIds += spec.id
         }
         val presentIds = BundledGroupCatalog.all
-            .filter { it.displayName in existingNames }
+            .filter { it.isPresentIn(existingNames) }
             .mapTo(mutableSetOf()) { it.id }
         val nameConflictIds = presentIds - decidedIds
         val pendingIds = BundledGroupCatalog.all
@@ -97,7 +97,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     ) {
         val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
-            if (spec.id in selectedIds && spec.displayName !in existingNames) {
+            if (spec.id in selectedIds && !spec.isPresentIn(existingNames)) {
                 importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
                 existingNames += spec.displayName
             }
@@ -123,7 +123,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         loadCsv: suspend (String) -> String = ::fetchBundledCsv,
     ): Boolean {
         val spec = BundledGroupCatalog.all.firstOrNull { it.id == specId } ?: return false
-        if (dao.getGroups().any { it.name == spec.displayName }) {
+        if (spec.isPresentIn(dao.getGroups().mapTo(mutableSetOf()) { it.name })) {
             dao.putMeta(AppMeta("bundled.${spec.id}", "1"))
             return false
         }
