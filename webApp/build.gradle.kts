@@ -64,3 +64,11 @@ val copyBundledCsv by tasks.registering(Copy::class) {
 tasks.matching { it.name == "wasmJsProcessResources" }.configureEach {
     dependsOn(copyBundledCsv)
 }
+
+// wasm-opt (Binaryen 125) segfaults on this module at the default -O3/-Oz
+// levels since the UI-string dictionary landed. Keep the required feature
+// flags and use the gentler -O1 pipeline; the bundle is slightly larger
+// but builds reliably.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>().configureEach {
+    binaryenArgs = binaryenArgs.filterNot { it in setOf("-O3", "-Oz", "--inline-functions-with-loops") } + "-O1"
+}
