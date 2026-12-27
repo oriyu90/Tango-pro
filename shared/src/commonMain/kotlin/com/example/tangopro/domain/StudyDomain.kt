@@ -10,6 +10,34 @@ object StudyProgress {
     fun needsReview(word: WordRecord): Boolean = !isLearned(word) && !isVague(word)
 }
 
+/**
+ * Multiple tags in the single tag column, separated by '/'
+ * (e.g. "名詞/形容詞" for a word used as both). The stored string is
+ * unchanged, so CSV, study-archive ZIP and DB formats stay compatible;
+ * older versions simply keep showing the raw string.
+ */
+object WordTags {
+    const val ALL = "すべて"
+
+    fun parse(tag: String): List<String> =
+        tag.split('/')
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .distinctBy { it.lowercase() }
+
+    /** True when [tag] carries every token in [selected] (usually one). */
+    fun matches(tag: String, selected: String): Boolean {
+        val wanted = parse(selected)
+        if (wanted.isEmpty() || selected.trim() == ALL) return true
+        val carried = parse(tag).mapTo(hashSetOf()) { it.lowercase() }
+        return wanted.all { it.lowercase() in carried }
+    }
+
+    /** Distinct individual tags across [tags], first-seen order. */
+    fun allTags(tags: Iterable<String>): List<String> =
+        tags.flatMap(::parse).distinctBy { it.lowercase() }
+}
+
 object StudyRound {
     fun current(words: List<WordRecord>): Int =
         if (words.isEmpty()) 1 else words.minOf { it.studyCount.coerceAtLeast(0) } + 1

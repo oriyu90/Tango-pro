@@ -9,6 +9,7 @@ import com.example.tangopro.domain.StudyFilterMode
 import com.example.tangopro.domain.StudyLanguage
 import com.example.tangopro.domain.StudyProgress
 import com.example.tangopro.domain.StudyRound
+import com.example.tangopro.domain.WordTags
 import com.example.tangopro.model.StudyGroupRecord
 import com.example.tangopro.model.StudyQuestion
 import com.example.tangopro.model.WordRecord
@@ -251,7 +252,7 @@ class WebAppState(
         wordsJob = scope.launch {
             repository.words(group.id).collectLatest { updated ->
                 words = updated
-                if (selectedTag != "すべて" && updated.none { it.tag == selectedTag }) selectedTag = "すべて"
+                if (selectedTag != "すべて" && WordTags.allTags(updated.map { it.tag }).none { it.equals(selectedTag, ignoreCase = true) }) selectedTag = "すべて"
             }
         }
     }
@@ -418,7 +419,7 @@ class WebAppState(
                 val end = (rangeEnd.toIntOrNull() ?: all.size).coerceAtLeast(start)
                 all.drop(start - 1).take(end - start + 1)
             } else all
-            ranged.filter { selectedTag == "すべて" || it.tag == selectedTag }
+            ranged.filter { WordTags.matches(it.tag, selectedTag) }
         }
         val selected = StudyFilterMode.select(source, filterMode)
             .let { if (quizCount == 100_000) it else it.take(quizCount) }
@@ -689,7 +690,7 @@ class WebAppState(
     val vague: Int get() = words.count(StudyProgress::isVague)
     val review: Int get() = words.size - learned - vague
     val currentRound: Int get() = StudyRound.current(words)
-    val tags: List<String> get() = listOf("すべて") + words.map { it.tag }.filter(String::isNotBlank).distinct().sorted()
+    val tags: List<String> get() = listOf("すべて") + WordTags.allTags(words.map { it.tag }).sorted()
 
     private suspend fun runBusy(label: String, block: suspend () -> Unit) {
         isBusy = true

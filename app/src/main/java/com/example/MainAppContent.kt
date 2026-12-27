@@ -473,7 +473,7 @@ fun MainAppContent(viewModel: MainViewModel) {
                 ) {
                     Text("テキストを直接貼り付けて追加", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
-                        "対象言語と日本語をカンマ(,)で区切って1行に入力します。品詞/タグは3番目に任意で入力できます。\n(例)\napple,りんご,名詞\nrun,走る,動詞",
+                        "対象言語と日本語をカンマ(,)で区切って1行に入力します。品詞/タグは3番目に任意で入力できます。タグは「/」区切りで複数指定できます（例: 名詞/形容詞）。\n(例)\napple,りんご,名詞\nrun,走る,動詞",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

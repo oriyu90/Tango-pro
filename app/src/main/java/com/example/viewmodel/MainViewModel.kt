@@ -21,6 +21,7 @@ import com.example.domain.StudyArrangementMode
 import com.example.domain.StudyFilterMode
 import com.example.domain.StudyLanguage
 import com.example.domain.StudySettings
+import com.example.tangopro.domain.WordTags
 import com.example.service.SoundPlayer
 import com.example.service.TtsService
 import kotlinx.coroutines.Dispatchers
@@ -906,7 +907,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // If range / tag constraints are enabled, filter them NEXT
                 if (useRangeConstraint) {
                     if (selectedTag.isNotBlank() && selectedTag != "すべて") {
-                        filtered = filtered.filter { it.tag.equals(selectedTag, ignoreCase = true) }
+                        filtered = filtered.filter { WordTags.matches(it.tag, selectedTag) }
                     }
                     val s = maxOf(0, rangeStart - 1)
                     val e = minOf(filtered.size, rangeEnd)

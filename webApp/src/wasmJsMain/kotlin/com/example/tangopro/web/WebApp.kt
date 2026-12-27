@@ -1399,7 +1399,7 @@ private fun WordEditDialog(state: WebAppState, word: WordRecord, dismiss: () -> 
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
                 OutlinedTextField(term, { term = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.term }, label = { Text(s.term) })
                 OutlinedTextField(meaning, { meaning = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.meaning }, label = { Text(s.meaning) })
-                OutlinedTextField(tag, { tag = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.tag }, label = { Text(s.tag) })
+                OutlinedTextField(tag, { tag = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.tag }, label = { Text(s.tag) }, supportingText = { Text(s.tagHint) })
                 OutlinedTextField(pronunciation, { pronunciation = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.pronunciation }, label = { Text(s.pronunciation) })
             }
         },

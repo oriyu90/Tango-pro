@@ -29,6 +29,7 @@ import com.example.domain.StudyFilterMode
 import com.example.domain.StudyLanguage
 import com.example.domain.StudyProgress
 import com.example.domain.StudyRound
+import com.example.tangopro.domain.WordTags
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,7 +56,7 @@ fun DashboardScreen(
     val uniqueTags = remember(words) {
         buildList {
             add("すべて")
-            addAll(words.map { it.tag }.filter { it.isNotBlank() }.distinct())
+            addAll(WordTags.allTags(words.map { it.tag }))
         }
     }
     val studyDirectionForward = viewModel.studyDirectionForward
@@ -75,7 +76,7 @@ fun DashboardScreen(
         } else {
             var scoped = words
             if (selectedTagConstraint.isNotBlank() && selectedTagConstraint != "すべて") {
-                scoped = scoped.filter { it.tag.equals(selectedTagConstraint, ignoreCase = true) }
+                scoped = scoped.filter { WordTags.matches(it.tag, selectedTagConstraint) }
             }
             val start = rangeStartText.toIntOrNull() ?: 1
             val end = rangeEndText.toIntOrNull() ?: scoped.size
