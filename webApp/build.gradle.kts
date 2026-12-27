@@ -70,5 +70,5 @@ tasks.matching { it.name == "wasmJsProcessResources" }.configureEach {
 // flags and use the gentler -O1 pipeline; the bundle is slightly larger
 // but builds reliably.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>().configureEach {
-    binaryenArgs = binaryenArgs.filterNot { it in setOf("-O3", "-Oz", "--inline-functions-with-loops") } + "-O1"
+    binaryenArgs = (binaryenArgs.filterNot { it in setOf("-O3", "-Oz", "--inline-functions-with-loops") } + "-O1").toMutableList()
 }
