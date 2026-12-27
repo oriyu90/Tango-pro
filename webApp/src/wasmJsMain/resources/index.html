@@ -22,6 +22,7 @@
     @media(prefers-reduced-motion:reduce){#loading .bar i{animation:none;width:100%}}
     #loading .unsupported{font-weight:400;max-width:34em}
     #loading .unsupported strong{display:block;font-size:1.15em;margin-bottom:.5em}
+    #loading .unsupported button{margin-top:16px;padding:10px 20px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer}
     html{color-scheme:light dark}
     @media(prefers-color-scheme:dark){html,body{background:#000;color:#fff}}
     html[data-theme="light"],html[data-theme="light"] body{background:#fafafa;color:#09090b;color-scheme:light}
@@ -71,11 +72,71 @@
       return missing;
     })();
     if (window.__tangoUnsupported.length) {
-      document.getElementById("loading").innerHTML =
-        '<div class="unsupported"><strong>このブラウザではTango pro Web版を利用できません</strong>' +
-        '対応していない機能: ' + window.__tangoUnsupported.join("、") + '<br>' +
-        '最新のChrome / Edge、Safari 18.2以降、Firefoxの最新版でお試しください。' +
-        'プライベートブラウズでは端末内ストレージが使えない場合があります。</div>';
+      // DuckDuckGo on Android (and similar WebView-based browsers) cannot
+      // become cross-origin isolated even with COOP/COEP headers, because
+      // Android WebView has no site isolation. There is no page-side
+      // workaround for the OPFS SQLite VFS, so explain and offer a URL copy
+      // for opening the app in a full browser instead.
+      const messages = {
+        ja: {
+          title: "このブラウザではTango pro Web版を利用できません",
+          missing: "対応していない機能: ",
+          guide: "DuckDuckGoなどWebViewベースのブラウザでは、学習データ保存に必要なクロスオリジン分離が使えません。最新のChrome / Edge、Safari 18.2以降、Firefoxの最新版でこのURLを開いてください。プライベートブラウズでは端末内ストレージが使えない場合があります。",
+          copy: "URLをコピー", copied: "コピーしました",
+        },
+        en: {
+          title: "Tango pro Web does not work in this browser",
+          missing: "Unsupported features: ",
+          guide: "WebView-based browsers such as DuckDuckGo cannot use the cross-origin isolation needed to store study data. Please open this URL in the latest Chrome / Edge, Safari 18.2 or later, or the latest Firefox. Private browsing may also block on-device storage.",
+          copy: "Copy URL", copied: "Copied",
+        },
+        zh: {
+          title: "此浏览器无法使用 Tango pro Web 版",
+          missing: "不支持的功能：",
+          guide: "DuckDuckGo 等基于 WebView 的浏览器无法使用保存学习数据所需的跨源隔离。请在最新版 Chrome / Edge、Safari 18.2 或更高版本、或最新版 Firefox 中打开此 URL。隐私浏览也可能阻止设备内存储。",
+          copy: "复制 URL", copied: "已复制",
+        },
+        fr: {
+          title: "Tango pro Web ne fonctionne pas dans ce navigateur",
+          missing: "Fonctionnalités non prises en charge : ",
+          guide: "Les navigateurs basés sur WebView, comme DuckDuckGo, ne peuvent pas utiliser l'isolation cross-origin nécessaire au stockage des données d'étude. Ouvrez cette URL dans la dernière version de Chrome / Edge, Safari 18.2 ou ultérieur, ou la dernière version de Firefox. La navigation privée peut aussi bloquer le stockage sur l'appareil.",
+          copy: "Copier l'URL", copied: "Copié",
+        },
+        pt: {
+          title: "O Tango pro Web não funciona neste navegador",
+          missing: "Recursos não suportados: ",
+          guide: "Navegadores baseados em WebView, como o DuckDuckGo, não podem usar o isolamento de origem cruzada necessário para guardar os dados de estudo. Abra este URL no Chrome / Edge mais recente, Safari 18.2 ou posterior, ou Firefox mais recente. A navegação privada também pode bloquear o armazenamento no dispositivo.",
+          copy: "Copiar URL", copied: "Copiado",
+        },
+      };
+      const msg = messages[document.documentElement.lang] || messages.ja;
+      const box = document.createElement("div");
+      box.className = "unsupported";
+      const title = document.createElement("strong");
+      title.textContent = msg.title;
+      const detail = document.createElement("div");
+      detail.textContent = msg.missing + window.__tangoUnsupported.join(", ");
+      const guide = document.createElement("div");
+      guide.textContent = msg.guide;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = msg.copy;
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(location.href);
+          button.textContent = msg.copied;
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = location.href;
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+          button.textContent = msg.copied;
+        }
+      });
+      box.append(title, detail, guide, button);
+      document.getElementById("loading").replaceChildren(box);
     }
   </script>
   <script src="browser-bridge.js"></script>

@@ -22,6 +22,7 @@ Safari / Firefoxは機能検出で判定する（ブラウザ名では弾かな�
 - 「最近間違えた単語」の流し聞きは、単語（単語帳の言語）→意味（日本語）の順に `speakAndWait` の完了を待って次へ進む。再生中はMedia Session（メタデータ＋再生/一時停止/停止/前へ/次へ）と無音オーディオのキープアライブ、Wake Lockを設定し、ロック画面操作とバックグラウンド継続をできる範囲で支える。ただしWeb Speech API自体のバックグラウンド挙動はブラウザ依存で、Android Chromeでは概ね継続する一方、iOS Safariは画面ロック時に停止する場合がある（アプリ側では回避不可）。音声が無い環境では流し聞き開始時に通知して停止する。
 - ZIP読込の展開はDecompressionStream（Safari 16.4以降 / Firefox 113以降）を使う。無い場合はエラー表示になる。
 - プライベートブラウズではOPFSやlocalStorageが使えず、起動できない・設定が保存されない場合がある。
+- DuckDuckGo（Android）などAndroid WebViewベースのブラウザは、サイト分離がないためCOOP/COEPを返してもクロスオリジン分離にならず、SharedArrayBufferが使えない。現行のSQLite OPFS VFS（`OpfsDb`）はSharedArrayBuffer必須のため起動できず、ページ側の回避策はない。非対応画面で理由と対応ブラウザを案内し、URLコピーボタンを出す。SAB不要の`opfs-sahpool` VFSへの切替・フォールバックは、保存先・容量・単一タブ制約・既存データ移行を伴うため、導入する場合は計画と実機検証を先に行う。
 
 同時に複数タブから同じOPFS databaseを開かない。`browser-bridge.js`のWeb Locks APIで最初のタブだけがwriter lockを保持し、2つ目は案内画面を表示する。
 
