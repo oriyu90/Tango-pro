@@ -197,9 +197,12 @@ class WebAppState(
     fun completeSetup() {
         scope.launch {
             runBusy(strings.setupPreparing(0, com.example.tangopro.domain.BundledGroupCatalog.all.size)) {
-                repository.completeSetup(setupSelectedIds) { completed, total ->
-                    bootstrapProgress = strings.setupPreparing(completed, total)
-                }
+                repository.completeSetup(
+                    setupSelectedIds,
+                    onProgress = { completed, total ->
+                        bootstrapProgress = strings.setupPreparing(completed, total)
+                    },
+                )
                 screen = WebScreen.DASHBOARD
             }
         }
