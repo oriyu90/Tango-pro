@@ -365,7 +365,7 @@ private fun SetupScreen(state: WebAppState) {
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text(s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(if (state.setupFromSettings) s.manageBundledWordbooks else s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
                         state.setupFromSettings -> s.setupManageWelcome
@@ -1153,7 +1153,7 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
-                ) { Text(s.addBundledWordbooks) }
+                ) { Text(s.manageBundledWordbooks) }
             }
         },
     )

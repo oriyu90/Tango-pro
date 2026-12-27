@@ -211,6 +211,7 @@ data class UiStrings(
     val bundledWordbooks: String,
     val bundledAllAdded: String,
     val addBundledWordbooks: String,
+    val manageBundledWordbooks: String,
 ) {
     fun filterLabelFor(id: String): String = when (id) {
         "unstudied" -> filterUnstudied
@@ -426,6 +427,7 @@ private val JaStrings = UiStrings(
     bundledWordbooks = "標準単語帳",
     bundledAllAdded = "標準単語帳はすべて追加済みです。",
     addBundledWordbooks = "標準単語帳を追加",
+    manageBundledWordbooks = "標準単語帳を管理",
 )
 
 private val EnStrings = UiStrings(
@@ -617,6 +619,7 @@ private val EnStrings = UiStrings(
     bundledWordbooks = "Standard wordbooks",
     bundledAllAdded = "All standard wordbooks are already added.",
     addBundledWordbooks = "Add standard wordbooks",
+    manageBundledWordbooks = "Manage standard wordbooks",
 )
 
 private val ZhStrings = UiStrings(
@@ -808,6 +811,7 @@ private val ZhStrings = UiStrings(
     bundledWordbooks = "标准单词本",
     bundledAllAdded = "标准单词本已全部添加。",
     addBundledWordbooks = "添加标准单词本",
+    manageBundledWordbooks = "管理标准单词本",
 )
 
 private val FrStrings = UiStrings(
@@ -999,6 +1003,7 @@ private val FrStrings = UiStrings(
     bundledWordbooks = "Listes standard",
     bundledAllAdded = "Toutes les listes standard sont déjà ajoutées.",
     addBundledWordbooks = "Ajouter des listes standard",
+    manageBundledWordbooks = "Gérer les listes standard",
 )
 
 private val PtStrings = UiStrings(
@@ -1190,4 +1195,5 @@ private val PtStrings = UiStrings(
     bundledWordbooks = "Cadernos padrão",
     bundledAllAdded = "Todos os cadernos padrão já foram adicionados.",
     addBundledWordbooks = "Adicionar cadernos padrão",
+    manageBundledWordbooks = "Gerenciar cadernos padrão",
 )
