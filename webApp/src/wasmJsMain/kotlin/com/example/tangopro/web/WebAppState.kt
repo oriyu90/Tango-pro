@@ -58,6 +58,14 @@ class WebAppState(
         private set
     var pendingCsvImport by mutableStateOf<PendingCsvImport?>(null)
         private set
+    var setupSelectedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var setupAddedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var setupNameConflictIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var setupIsReturning by mutableStateOf(false)
+        private set
 
     var directionForward by mutableStateOf(settingBoolean("directionForward", true))
         private set
@@ -149,16 +157,24 @@ class WebAppState(
                 val info = repository.setupInfo()
                 when {
                     info.needsSetup -> {
-                        // True first run (or setup left unfinished): do not
-                        // auto-import the catalog; let the user choose.
+                        // True first run, unfinished setup, or a catalog
+                        // addition an existing user has not decided yet.
+                        // Default-check only pending books: previously
+                        // declined/deleted books stay unchecked, added
+                        // books are shown as added, and a same-name user
+                        // book blocks (and is never touched by) setup.
+                        setupSelectedIds = info.pendingBundledIds
+                        setupAddedIds = info.addedBundledIds
+                        setupNameConflictIds = info.nameConflictBundledIds
+                        setupIsReturning = info.isReturningSetup
                         repository.markSetupStarted()
                         screen = WebScreen.SETUP
                     }
                     else -> {
-                        // Existing user from a pre-setup version, or setup
-                        // already done. Migrate the flag and keep the old
-                        // bootstrap, which only imports catalog entries
-                        // without a marker (future additions).
+                        // No undecided catalog books. Bootstrap only
+                        // records markers for same-name groups here; any
+                        // future addition will route through setup above
+                        // instead of being auto-imported.
                         if (!info.setupCompleted) repository.markSetupCompleted()
                         repository.bootstrapBundledGroups { completed, total ->
                             bootstrapProgress = strings.preparingBundled(completed, total)
@@ -175,20 +191,16 @@ class WebAppState(
         }
     }
 
-    // --- First-run setup selection ---
-    // Default to all standard books checked, matching the old
-    // auto-import behaviour for a single-tap start.
-    var setupSelectedIds by mutableStateOf(
-        com.example.tangopro.domain.BundledGroupCatalog.all.map { it.id }.toSet(),
-    )
-        private set
-
+    // --- Setup selection ---
     fun toggleSetupSelection(specId: String, selected: Boolean) {
         setupSelectedIds = if (selected) setupSelectedIds + specId else setupSelectedIds - specId
     }
 
     fun selectAllSetup() {
-        setupSelectedIds = com.example.tangopro.domain.BundledGroupCatalog.all.map { it.id }.toSet()
+        setupSelectedIds = com.example.tangopro.domain.BundledGroupCatalog.all
+            .map { it.id }
+            .filter { it !in setupAddedIds && it !in setupNameConflictIds }
+            .toSet()
     }
 
     fun selectNoneSetup() {

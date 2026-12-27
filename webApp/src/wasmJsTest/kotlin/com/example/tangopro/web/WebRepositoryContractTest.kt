@@ -85,26 +85,75 @@ class WebRepositoryContractTest {
     }
 
     @Test
-    fun existingUserNeverNeedsSetupAndSkipAllowsLaterAdd() = runTest {
+    fun existingUserSeesSetupOnceForUndecidedBooksAndSkipAllowsLaterAdd() = runTest {
         val repository = WebRepository.open(":memory:")
-        // Pre-setup user: groups exist, no setup flags.
-        repository.importCsv("既存", "en", "apple,りんご\n")
+        // Existing user with only their own book: undecided standard
+        // books (including newly added catalog entries) show setup.
+        val customId = repository.importCsv("既存", "en", "apple,りんご\n")
         var info = repository.setupInfo()
         assertTrue(info.isExistingUser)
-        assertFalse(info.needsSetup)
+        assertTrue(info.isReturningSetup)
+        assertTrue(info.needsSetup)
+        assertTrue("french_lv1_words" in info.pendingBundledIds)
 
-        // Skipping setup imports nothing, and a declined book can still
-        // be added later exactly once.
+        // Completing with only a new French book leaves the user's own
+        // book untouched and does not show setup again.
+        val fakeCsv: suspend (String) -> String = { "bonjour,こんにちは\n" }
+        repository.completeSetup(setOf("french_lv1_words"), { _, _ -> }, fakeCsv)
+        assertEquals(setOf("既存", "フランス語基本単語 Lv.1"), repository.groupsDirect().map { it.name }.toSet())
+        assertEquals("apple", repository.wordsDirect(customId).single().term)
+        info = repository.setupInfo()
+        assertTrue(info.setupCompleted)
+        assertFalse(info.needsSetup)
+        assertTrue(info.pendingBundledIds.isEmpty())
+
+        // Skipping imports nothing, keeps existing books, and a declined
+        // book can still be added later exactly once.
         val skipped = WebRepository.open(":memory:")
+        skipped.importCsv("自作のみ", "en", "apple,りんご\n")
         skipped.skipSetup()
-        assertTrue(skipped.groupsDirect().isEmpty())
+        assertEquals(listOf("自作のみ"), skipped.groupsDirect().map { it.name })
         info = skipped.setupInfo()
         assertTrue(info.setupCompleted)
         assertFalse(info.needsSetup)
 
-        val fakeCsv: suspend (String) -> String = { "word,意味\n" }
         assertTrue(skipped.addBundledGroup("basic_chinese", fakeCsv))
         assertFalse(skipped.addBundledGroup("basic_chinese", fakeCsv))
-        assertEquals(listOf("中国語基本単語"), skipped.groupsDirect().map { it.name })
+        assertEquals(
+            listOf("中国語基本単語", "自作のみ"),
+            skipped.groupsDirect().map { it.name }.sorted(),
+        )
     }
+
+    @Test
+    fun sameNameUserBookBlocksStandardBookWithoutBeingTouched() = runTest {
+        val repository = WebRepository.open(":memory:")
+        val customId = repository.importCsv(
+            "フランス語基本単語 Lv.1",
+            "fr",
+            "motpersonnel,自作の単語\n",
+        )
+        val customWord = repository.wordsDirect(customId).single()
+        repository.recordResult(customWord.id, correct = true)
+
+        var info = repository.setupInfo()
+        assertTrue("french_lv1_words" in info.nameConflictBundledIds)
+        assertFalse("french_lv1_words" in info.pendingBundledIds)
+
+        // Even if the conflicted id is passed as selected, setup must
+        // not duplicate, overwrite, rename, or reset the user's book.
+        val fakeCsv: suspend (String) -> String = { "bonjour,こんにちは\n" }
+        repository.completeSetup(setOf("french_lv1_words"), { _, _ -> }, fakeCsv)
+        val groups = repository.groupsDirect()
+        assertEquals(1, groups.size)
+        assertEquals(customId, groups.single().id)
+        val wordAfter = repository.wordsDirect(customId).single()
+        assertEquals("motpersonnel", wordAfter.term)
+        assertEquals(1, wordAfter.studyCount)
+        assertTrue(wordAfter.isCorrectLast)
+
+        info = repository.setupInfo()
+        assertFalse(info.needsSetup)
+    }
+
 }

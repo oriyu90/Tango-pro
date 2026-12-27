@@ -26,5 +26,8 @@ object BundledGroupCatalog {
         BundledGroupSpec("v2_lv7_high_advanced_phrases", "lv7_high_advanced_phrases.csv", "Lv.7高校上級英熟語", "en"),
         BundledGroupSpec("v2_lv8_expert_words", "lv8_expert_words.csv", "Lv.8発展英単語", "en"),
         BundledGroupSpec("v2_lv8_expert_phrases", "lv8_expert_phrases.csv", "Lv.8発展英熟語", "en"),
+        BundledGroupSpec("french_lv1_words", "french_lv1_words.csv", "フランス語基本単語 Lv.1", "fr"),
+        BundledGroupSpec("french_lv2_words", "french_lv2_words.csv", "フランス語基本単語 Lv.2", "fr"),
+        BundledGroupSpec("french_lv3_words", "french_lv3_words.csv", "フランス語基本単語 Lv.3", "fr"),
     )
 }

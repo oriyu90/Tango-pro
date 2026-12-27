@@ -45,28 +45,40 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         }
     }
 
-    // --- First-run setup ---
+    // --- Setup (first run and catalog additions) ---
     // Two app_meta rows drive the setup screen; no schema change.
     // setup.started is recorded when the setup screen is first shown,
-    // setup.completed when it finishes, is skipped, or an existing
-    // (pre-setup) user is migrated. Declined bundled books still get
-    // their bundled.<id> marker so bootstrap never resurrects them,
-    // while a future catalog addition (no marker yet) is still
-    // auto-imported by bootstrapBundledGroups as before.
+    // setup.completed when it finishes or is skipped. Every catalog
+    // entry decided in setup (selected, declined, already present, or
+    // blocked by a same-name user wordbook) gets a bundled.<id> marker.
+    // Therefore a later catalog addition is exactly an entry with no
+    // marker and no same-name group: existing users see setup once for
+    // that addition, and completing/skipping marks it decided so it is
+    // not shown again. User-created/imported groups are never renamed,
+    // overwritten, deleted, or merged by this flow; a same-name user
+    // group takes precedence and blocks the standard book.
     suspend fun setupInfo(): SetupInfo {
-        val hasGroups = dao.getGroups().isNotEmpty()
-        var hasBundledMarker = false
+        val groups = dao.getGroups()
+        val existingNames = groups.mapTo(mutableSetOf()) { it.name }
+        val decidedIds = mutableSetOf<String>()
         for (spec in BundledGroupCatalog.all) {
-            if (dao.getMeta("bundled.${spec.id}") == "1") {
-                hasBundledMarker = true
-                break
-            }
+            if (dao.getMeta("bundled.${spec.id}") == "1") decidedIds += spec.id
         }
+        val presentIds = BundledGroupCatalog.all
+            .filter { it.displayName in existingNames }
+            .mapTo(mutableSetOf()) { it.id }
+        val nameConflictIds = presentIds - decidedIds
+        val pendingIds = BundledGroupCatalog.all
+            .filter { it.id !in decidedIds && it.id !in presentIds }
+            .mapTo(mutableSetOf()) { it.id }
         return SetupInfo(
             setupStarted = dao.getMeta(SETUP_STARTED_KEY) == "1",
             setupCompleted = dao.getMeta(SETUP_COMPLETED_KEY) == "1",
-            hasGroups = hasGroups,
-            hasBundledMarker = hasBundledMarker,
+            hasGroups = groups.isNotEmpty(),
+            hasBundledMarker = decidedIds.isNotEmpty(),
+            pendingBundledIds = pendingIds,
+            addedBundledIds = presentIds intersect decidedIds,
+            nameConflictBundledIds = nameConflictIds,
         )
     }
 
@@ -258,12 +270,25 @@ data class SetupInfo(
     val setupCompleted: Boolean,
     val hasGroups: Boolean,
     val hasBundledMarker: Boolean,
+    val pendingBundledIds: Set<String> = emptySet(),
+    val addedBundledIds: Set<String> = emptySet(),
+    val nameConflictBundledIds: Set<String> = emptySet(),
 ) {
-    // A pre-setup user always has groups or bundled markers, because the
-    // old version imported the catalog on launch. Only a truly empty
-    // database counts as a first run.
     val isExistingUser: Boolean get() = hasGroups || hasBundledMarker
-    val needsSetup: Boolean get() = !setupCompleted && (setupStarted || !isExistingUser)
+
+    // Show setup for a true first run, an unfinished setup, or once
+    // when a newly added catalog book has not been decided yet. After
+    // completion/skip every current catalog entry has a marker, so
+    // pendingBundledIds is empty until the catalog grows again.
+    val needsSetup: Boolean
+        get() = pendingBundledIds.isNotEmpty() ||
+            (!setupCompleted && (setupStarted || !isExistingUser))
+
+    // Existing users (including pre-setup users with only their own
+    // books) get the "new standard wordbooks" wording. A first setup
+    // left unfinished still counts as the first setup.
+    val isReturningSetup: Boolean
+        get() = setupCompleted || hasBundledMarker || (hasGroups && !setupStarted)
 }
 
 private const val SETUP_STARTED_KEY = "setup.started"

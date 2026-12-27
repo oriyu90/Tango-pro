@@ -333,9 +333,10 @@ private fun BusyOverlay(label: String) {
     }
 }
 
-// First-run setup: choose which standard wordbooks to add, and/or add
-// your own from CSV / study archive. Shown only for a truly empty
-// database (or an unfinished setup); existing users never see it.
+// Setup: choose which standard wordbooks to add, and/or add your own
+// from CSV / study archive. Shown on first run and once when new
+// standard books are added for existing users. Existing and
+// user-created books are never modified by this screen.
 @Composable
 private fun SetupScreen(state: WebAppState) {
     val s = state.strings
@@ -350,7 +351,11 @@ private fun SetupScreen(state: WebAppState) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(s.setupWelcome, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Text(
+                    if (state.setupIsReturning) s.setupUpdateWelcome else s.setupWelcome,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                )
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(CardPadding), Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -364,7 +369,10 @@ private fun SetupScreen(state: WebAppState) {
                             }
                             Text(
                                 s.setupSelectedCount(
-                                    catalog.count { it.id in state.setupSelectedIds || it.displayName in presentNames },
+                                    catalog.count {
+                                        it.id in state.setupAddedIds ||
+                                            (it.id in state.setupSelectedIds && it.displayName !in presentNames)
+                                    },
                                     catalog.size,
                                 ),
                                 fontSize = 12.sp,
@@ -380,12 +388,16 @@ private fun SetupScreen(state: WebAppState) {
                             }
                         }
                         catalog.forEach { spec ->
-                            val alreadyAdded = spec.displayName in presentNames
-                            val checked = alreadyAdded || spec.id in state.setupSelectedIds
+                            val alreadyAdded = spec.id in state.setupAddedIds
+                            // A same-name user book wins: show it as a
+                            // name conflict and never replace it.
+                            val nameConflict = !alreadyAdded && spec.displayName in presentNames
+                            val locked = alreadyAdded || nameConflict
+                            val checked = alreadyAdded || (!nameConflict && spec.id in state.setupSelectedIds)
                             Row(
                                 Modifier.fillMaxWidth()
                                     .clip(MaterialTheme.shapes.small)
-                                    .clickable(enabled = !alreadyAdded) {
+                                    .clickable(enabled = !locked) {
                                         state.toggleSetupSelection(spec.id, !checked)
                                     }
                                     .padding(vertical = 2.dp),
@@ -393,7 +405,7 @@ private fun SetupScreen(state: WebAppState) {
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = if (alreadyAdded) null else { value ->
+                                    onCheckedChange = if (locked) null else { value ->
                                         state.toggleSetupSelection(spec.id, value)
                                     },
                                     modifier = Modifier.semantics {
@@ -414,9 +426,9 @@ private fun SetupScreen(state: WebAppState) {
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Text(spec.displayName, Modifier.weight(1f), fontSize = 15.sp)
-                                if (alreadyAdded) {
+                                if (locked) {
                                     Text(
-                                        s.setupAlreadyAdded,
+                                        if (alreadyAdded) s.setupAlreadyAdded else s.setupNameInUse,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
