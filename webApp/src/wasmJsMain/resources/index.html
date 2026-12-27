@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#131311">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131311">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="CSVで作った単語帳を端末内で学習するTango pro Web版です。">
   <title>Tango pro Web</title>
@@ -15,11 +16,24 @@
     #loading{display:grid;place-items:center;height:100%;font-weight:700;padding:24px;text-align:center;line-height:1.7}
     #loading .unsupported{font-weight:400;max-width:34em}
     #loading .unsupported strong{display:block;font-size:1.15em;margin-bottom:.5em}
+    html{color-scheme:light dark}
     @media(prefers-color-scheme:dark){html,body{background:#131311;color:#f2f2ec}}
+    html[data-theme="light"],html[data-theme="light"] body{background:#f7f7f4;color:#1b1b18;color-scheme:light}
+    html[data-theme="dark"],html[data-theme="dark"] body{background:#131311;color:#f2f2ec;color-scheme:dark}
   </style>
 </head>
 <body>
   <div id="loading" role="status">Tango proを起動しています…</div>
+  <script>
+    // Respect a manual theme choice on the loading screen too; without one,
+    // the prefers-color-scheme rules above follow the browser/OS.
+    try {
+      const mode = localStorage.getItem("tango-pro.themeMode") ||
+        (localStorage.getItem("tango-pro.darkTheme") === "true" ? "dark" :
+         localStorage.getItem("tango-pro.darkTheme") === "false" ? "light" : null);
+      if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
+    } catch { /* private browsing: fall back to the system scheme */ }
+  </script>
   <script>
     // Feature-detect instead of sniffing the browser name, so current
     // Safari / Firefox (which support WasmGC, OPFS and cross-origin

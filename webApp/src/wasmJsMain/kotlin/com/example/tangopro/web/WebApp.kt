@@ -51,6 +51,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -206,7 +207,7 @@ fun TangoWebApp(state: WebAppState) {
 
 @Composable
 fun DatabaseLockedScreen() {
-    TangoTheme {
+    TangoTheme(darkTheme = prefersDarkTheme()) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp), Alignment.Center) {
             OutlinedCard(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
                 Column(Modifier.padding(24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
@@ -288,12 +289,17 @@ private fun BusyOverlay(label: String) {
 private fun Dashboard(state: WebAppState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         when {
-            maxWidth >= 1024.dp -> Row(Modifier.fillMaxSize()) {
-                GroupRail(state, Modifier.width(300.dp).fillMaxHeight())
-                DashboardContent(state, Modifier.weight(1f))
-            }
             maxWidth >= 700.dp -> Row(Modifier.fillMaxSize()) {
-                GroupRail(state, Modifier.width(264.dp).fillMaxHeight())
+                // Rail width follows the viewport within bounds: wide enough
+                // for group names, never squeezing the content column on
+                // tablets or stretching pointlessly on large monitors.
+                val railWidth = if (maxWidth >= 1024.dp) {
+                    (maxWidth * 0.26f).coerceIn(272.dp, 320.dp)
+                } else {
+                    (maxWidth * 0.34f).coerceIn(240.dp, 280.dp)
+                }
+                GroupRail(state, Modifier.width(railWidth).fillMaxHeight())
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 DashboardContent(state, Modifier.weight(1f))
             }
             else -> {
@@ -695,7 +701,21 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
         title = { Text("表示・音声設定") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
-                SettingSwitch("ダークテーマ", state.darkTheme, state::setDarkTheme)
+                Text("テーマ", fontSize = 14.sp)
+                Row(Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        ThemeMode.SYSTEM to "システム",
+                        ThemeMode.LIGHT to "ライト",
+                        ThemeMode.DARK to "ダーク",
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = state.themeMode == mode,
+                            onClick = { state.setThemeMode(mode) },
+                            label = { Text(label) },
+                            colors = chipColors(),
+                        )
+                    }
+                }
                 SettingSwitch("シンプルモード", state.simpleMode, state::setSimpleMode)
                 SettingSwitch("問題画面を均等配置", state.evenStudyLayout, state::setEvenStudyLayout)
                 SettingSwitch("問題を読み上げる", state.ttsEnabled, state::setTtsEnabled)

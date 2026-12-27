@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 enum class WebScreen { DASHBOARD, WORDS, STUDY, SUMMARY }
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class PendingCsvImport(val suggestedName: String, val text: String)
 
 class WebAppState(
@@ -60,8 +61,29 @@ class WebAppState(
         private set
     var quizCount by mutableStateOf((getSetting("quizCount")?.toIntOrNull() ?: 10).takeIf { it in setOf(5, 10, 20, 50, 100_000) } ?: 10)
         private set
-    var darkTheme by mutableStateOf(settingBoolean("darkTheme", false))
+    // Follow the browser/OS color scheme by default. An explicit choice
+    // (including the legacy darkTheme switch) is kept until changed.
+    var themeMode by mutableStateOf(
+        when (getSetting("themeMode")) {
+            "light" -> ThemeMode.LIGHT
+            "dark" -> ThemeMode.DARK
+            "system" -> ThemeMode.SYSTEM
+            else -> when (getSetting("darkTheme")) {
+                "true" -> ThemeMode.DARK
+                "false" -> ThemeMode.LIGHT
+                else -> ThemeMode.SYSTEM
+            }
+        },
+    )
         private set
+    var systemDarkTheme by mutableStateOf(prefersDarkTheme())
+        private set
+    val darkTheme: Boolean
+        get() = when (themeMode) {
+            ThemeMode.SYSTEM -> systemDarkTheme
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
     var simpleMode by mutableStateOf(settingBoolean("simpleMode", false))
         private set
     var evenStudyLayout by mutableStateOf(settingBoolean("evenStudyLayout", false))
@@ -93,6 +115,8 @@ class WebAppState(
     private var wordsJob: Job? = null
 
     init {
+        onSystemThemeChange { systemDarkTheme = it; if (themeMode == ThemeMode.SYSTEM) applyTheme(it) }
+        applyTheme(darkTheme)
         scope.launch {
             repository.groups.collectLatest { updated ->
                 groups = updated
@@ -160,7 +184,12 @@ class WebAppState(
     fun setRangeStart(value: String) { rangeStart = value.filter(Char::isDigit).take(6); setCurrentGroupSetting("rangeStart", rangeStart) }
     fun setRangeEnd(value: String) { rangeEnd = value.filter(Char::isDigit).take(6); setCurrentGroupSetting("rangeEnd", rangeEnd) }
     fun setQuizCount(value: Int) { quizCount = value; setCurrentGroupSetting("quizCount", value.toString()) }
-    fun setDarkTheme(value: Boolean) { darkTheme = value; setSetting("darkTheme", value.toString()) }
+    fun setThemeMode(value: ThemeMode) {
+        themeMode = value
+        setSetting("themeMode", value.name.lowercase())
+        applyTheme(darkTheme)
+    }
+    fun setDarkTheme(value: Boolean) = setThemeMode(if (value) ThemeMode.DARK else ThemeMode.LIGHT)
     fun setSimpleMode(value: Boolean) { simpleMode = value; setSetting("simpleMode", value.toString()) }
     fun setEvenStudyLayout(value: Boolean) { evenStudyLayout = value; setSetting("evenStudyLayout", value.toString()) }
     fun setTextScale(value: Float) { textScale = value.coerceIn(0.8f, 1.4f); setSetting("textScale", textScale.toString()) }

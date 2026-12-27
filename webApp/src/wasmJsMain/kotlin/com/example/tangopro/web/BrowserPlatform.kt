@@ -63,6 +63,18 @@ external fun getSetting(key: String): String?
 external fun setSetting(key: String, value: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.prefersDarkTheme()")
+external fun prefersDarkTheme(): Boolean
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(callback) => window.tangoProBridge.onSystemThemeChange(callback)")
+external fun onSystemThemeChange(callback: (Boolean) -> Unit)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(dark) => window.tangoProBridge.applyTheme(dark)")
+external fun applyTheme(dark: Boolean)
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("() => window.tangoProBridge.removeLoading()")
 external fun removeLoading()
 

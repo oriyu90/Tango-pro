@@ -325,6 +325,23 @@
       try { localStorage.setItem(`tango-pro.${key}`, value); }
       catch { /* settings simply do not persist in this context */ }
     },
+    prefersDarkTheme() {
+      return typeof matchMedia === "function" &&
+        matchMedia("(prefers-color-scheme: dark)").matches;
+    },
+    onSystemThemeChange(callback) {
+      if (typeof matchMedia !== "function") return;
+      const query = matchMedia("(prefers-color-scheme: dark)");
+      const listener = (event) => callback(event.matches);
+      if (typeof query.addEventListener === "function") query.addEventListener("change", listener);
+      else if (typeof query.addListener === "function") query.addListener(listener);
+    },
+    applyTheme(dark) {
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute("content", dark ? "#131311" : "#f7f7f4");
+      });
+    },
     removeLoading() { document.getElementById("loading")?.remove(); }
   };
 
