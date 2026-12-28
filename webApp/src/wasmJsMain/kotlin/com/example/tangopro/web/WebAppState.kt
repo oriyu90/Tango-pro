@@ -133,13 +133,13 @@ class WebAppState(
     var soundVolume by mutableStateOf(getSetting("soundVolume")?.toDoubleOrNull()?.coerceIn(0.0, 1.0) ?: 0.5)
         private set
     var persistentStorage by mutableStateOf<Boolean?>(null)
+        private set
     var offlineStatus by mutableStateOf<String?>(null)
         private set
 
     fun refreshOfflineStatus() {
         offlineStatus { offlineStatus = it }
     }
-        private set
     var installState by mutableStateOf("unavailable")
         private set
 
