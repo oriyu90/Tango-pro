@@ -122,8 +122,6 @@ class WebAppState(
             ThemeMode.LIGHT -> false
             ThemeMode.DARK -> true
         }
-    var simpleMode by mutableStateOf(settingBoolean("simpleMode", false))
-        private set
     var evenStudyLayout by mutableStateOf(settingBoolean("evenStudyLayout", false))
         private set
     var textScale by mutableStateOf(getSetting("textScale")?.toFloatOrNull()?.coerceIn(0.8f, 1.4f) ?: 1f)
@@ -397,7 +395,6 @@ class WebAppState(
         applyTheme(darkTheme)
     }
     fun setDarkTheme(value: Boolean) = setThemeMode(if (value) ThemeMode.DARK else ThemeMode.LIGHT)
-    fun setSimpleMode(value: Boolean) { simpleMode = value; setSetting("simpleMode", value.toString()) }
     fun setEvenStudyLayout(value: Boolean) { evenStudyLayout = value; setSetting("evenStudyLayout", value.toString()) }
     fun setTextScale(value: Float) { textScale = value.coerceIn(0.8f, 1.4f); setSetting("textScale", textScale.toString()) }
     fun setTtsEnabled(value: Boolean) { ttsEnabled = value; setSetting("ttsEnabled", value.toString()) }

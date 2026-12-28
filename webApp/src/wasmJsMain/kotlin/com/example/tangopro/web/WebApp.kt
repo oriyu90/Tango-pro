@@ -839,8 +839,8 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     var showDelete by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
     var showCombine by remember { mutableStateOf(false) }
-    var showStudyOptions by remember(group.id) { mutableStateOf(!state.simpleMode) }
-    LaunchedEffect(state.simpleMode) { if (state.simpleMode) showStudyOptions = false }
+    // Simple display is always applied on Web: study options start closed.
+    var showStudyOptions by remember(group.id) { mutableStateOf(false) }
     // Center the column and cap its width so wide PC windows do not stretch
     // cards edge-to-edge (the old layout left content biased to one side).
     Box(modifier, Alignment.TopCenter) {
@@ -870,18 +870,13 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                     colors = neutralTextButtonColors(),
                 ) { Text(s.settings) }
             }
-            if (state.simpleMode) {
-                SimpleProgressCard(state)
-                OutlinedButton(
-                    onClick = { showStudyOptions = !showStudyOptions },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
-                    colors = neutralOutlinedButtonColors(),
-                ) { Text(if (showStudyOptions) s.closeStudyOptions else s.openStudyOptions) }
-                if (showStudyOptions) StudyOptions(state)
-            } else {
-                ProgressCard(state)
-                StudyOptions(state)
-            }
+            SimpleProgressCard(state)
+            OutlinedButton(
+                onClick = { showStudyOptions = !showStudyOptions },
+                modifier = Modifier.fillMaxWidth().heightIn(min = ControlHeight),
+                colors = neutralOutlinedButtonColors(),
+            ) { Text(if (showStudyOptions) s.closeStudyOptions else s.openStudyOptions) }
+            if (showStudyOptions) StudyOptions(state)
             Button(
                 onClick = state::startStudy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
@@ -972,31 +967,6 @@ private fun ExternalWebsiteFooter(state: WebAppState) {
 }
 
 @Composable
-private fun ProgressCard(state: WebAppState) {
-    val s = state.strings
-    val total = state.words.size.coerceAtLeast(1)
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(s.studyStatus, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("${state.learned * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            }
-            LinearProgressIndicator(
-                progress = { state.learned.toFloat() / total },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = MaterialTheme.colorScheme.secondary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Stat(s.learned, state.learned, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
-                Stat(s.vague, state.vague, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                Stat(s.review, state.review, MaterialTheme.colorScheme.error, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
 private fun SimpleProgressCard(state: WebAppState) {
     val s = state.strings
     val total = state.words.size.coerceAtLeast(1)
@@ -1015,14 +985,6 @@ private fun SimpleProgressCard(state: WebAppState) {
             )
             Text(s.studiedOf(studied, state.words.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun Stat(label: String, count: Int, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(count.toString(), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1189,7 +1151,6 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                         )
                     }
                 }
-                SettingSwitch(s.simpleMode, state.simpleMode, state::setSimpleMode, s)
                 SettingSwitch(s.evenLayout, state.evenStudyLayout, state::setEvenStudyLayout, s)
                 SettingSwitch(s.tts, state.ttsEnabled, state::setTtsEnabled, s)
                 Text(s.textSize((state.textScale * 100).toInt()), fontSize = 14.sp)
