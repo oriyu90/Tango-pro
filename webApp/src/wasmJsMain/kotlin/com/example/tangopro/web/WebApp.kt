@@ -1094,6 +1094,19 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
     }
 }
 
+private fun offlineStatusText(s: UiStrings, status: String?): String {
+    if (status == null) return s.storageChecking
+    val parts = status.split(":")
+    val cached = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val total = parts.getOrNull(2)?.toIntOrNull() ?: 0
+    val usageMb = parts.getOrNull(3)?.toIntOrNull() ?: 0
+    return when (parts.firstOrNull()) {
+        "ready" -> s.offlineReady(cached, total, usageMb)
+        "partial" -> s.offlinePartial(cached, total)
+        else -> s.offlineUnavailable
+    }
+}
+
 @Composable
 private fun StorageCard(state: WebAppState) {
     val s = state.strings
@@ -1106,6 +1119,12 @@ private fun StorageCard(state: WebAppState) {
                     false -> s.storageNotPersistent
                     null -> s.storageChecking
                 },
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LaunchedEffect(Unit) { state.refreshOfflineStatus() }
+            Text(
+                offlineStatusText(s, state.offlineStatus),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

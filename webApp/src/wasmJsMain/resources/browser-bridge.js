@@ -431,6 +431,47 @@
       }
       callback("unavailable");
     },
+    // Reports offline readiness as "state:cached:total:usageMb" where
+    // state is ready | partial | unavailable. Missing assets are fetched
+    // into the current build cache when online (repair), so opening the
+    // settings card also completes an interrupted precache. This only
+    // touches Cache Storage, never OPFS user data.
+    offlineStatus(callback) {
+      (async () => {
+        try {
+          if (!("caches" in window) || !("serviceWorker" in navigator)) return "unavailable:0:0:0";
+          let build = null;
+          const cachedInfo = await caches.match(`${base}build-info.json`);
+          if (cachedInfo) { try { build = await cachedInfo.clone().json(); } catch {} }
+          if (!build) {
+            const response = await fetch(`${base}build-info.json`, { cache: "no-store" });
+            if (!response.ok) return "unavailable:0:0:0";
+            build = await response.json();
+          }
+          const shell = [base, `${base}index.html`, `${base}manifest.webmanifest`, `${base}browser-bridge.js`, `${base}build-info.json`];
+          const assets = Array.isArray(build.assets) ? build.assets.map(path => `${base}${path}`) : [];
+          const queryAssets = Array.isArray(build.queryAssets) ? build.queryAssets.flatMap(path => [
+            `${base}${path}?vfs=opfs`, `${base}${path}?vfs=opfs-wl`]) : [];
+          const expected = [...new Set([...shell, ...assets, ...queryAssets])];
+          const cache = await caches.open(`tango-pro-web-${build.buildId}`);
+          let cached = 0;
+          for (const url of expected) {
+            if (await cache.match(url)) { cached++; continue; }
+            try {
+              const response = await fetch(url, { cache: "no-store" });
+              if (response.ok) { await cache.put(url, response); cached++; }
+            } catch { /* offline or missing: counted as not ready */ }
+          }
+          let usageMb = 0;
+          try {
+            const estimate = await navigator.storage?.estimate?.();
+            if (estimate?.usage) usageMb = Math.round(estimate.usage / 1048576);
+          } catch {}
+          const state = cached === expected.length ? "ready" : (cached > 0 ? "partial" : "unavailable");
+          return `${state}:${cached}:${expected.length}:${usageMb}`;
+        } catch { return "unavailable:0:0:0"; }
+      })().then(callback).catch(() => callback("unavailable:0:0:0"));
+    },
     requestPersistentStorage(callback) {
       if (!navigator.storage?.persist) {
         callback(false);

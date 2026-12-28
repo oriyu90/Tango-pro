@@ -16,6 +16,11 @@ external fun registerServiceWorker()
 @JsFun("(callback) => window.tangoProBridge.requestPersistentStorage(callback)")
 external fun requestPersistentStorage(callback: (Boolean) -> Unit)
 
+// "state:cached:total:usageMb", state = ready | partial | unavailable.
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(callback) => window.tangoProBridge.offlineStatus(callback)")
+external fun offlineStatus(callback: (String) -> Unit)
+
 // PWA install state: "installed", "prompt", "install-api", or
 // "unavailable" (Safari: manual Add to Home Screen only).
 @OptIn(ExperimentalWasmJsInterop::class)
