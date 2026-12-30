@@ -357,7 +357,11 @@ private fun BusyOverlay(label: String) {
 private fun SetupScreen(state: WebAppState) {
     val s = state.strings
     val presentNames = state.groups.map { it.name }.toSet()
-    val catalog = com.example.tangopro.domain.BundledGroupCatalog.all
+    // Legacy (superseded) books are shown only to users who
+    // already have them; new users never see them here.
+    val catalog = com.example.tangopro.domain.BundledGroupCatalog.all.filter {
+        !it.isLegacy || it.id in state.setupAddedIds || it.id in state.setupNameConflictIds
+    }
     // Row check state. In management the selection set itself is the
     // visible set; in setup, imported books are locked to their
     // current visibility and only pending books are selectable.
@@ -365,8 +369,13 @@ private fun SetupScreen(state: WebAppState) {
         val alreadyAdded = spec.id in state.setupAddedIds
         val nameConflict = !alreadyAdded && spec.isPresentIn(presentNames)
         return when {
+            // Legacy exact-old-name book: toggleable show/hide choice.
+            nameConflict && spec.isLegacy -> spec.id in state.setupSelectedIds
             nameConflict -> false
             state.setupFromSettings -> spec.id in state.setupSelectedIds
+            // Legacy books stay toggleable in the update setup:
+            // unchecking hides the old book.
+            alreadyAdded && spec.isLegacy -> spec.id in state.setupSelectedIds
             alreadyAdded -> spec.id !in state.setupHiddenIds
             else -> spec.id in state.setupSelectedIds
         }
@@ -484,8 +493,8 @@ private fun SetupScreen(state: WebAppState) {
                             // Management: imported books can be unchecked
                             // to hide them. Setup: imported books stay
                             // locked to their current visibility.
-                            val locked = nameConflict ||
-                                (!state.setupFromSettings && alreadyAdded)
+                            val locked = (nameConflict && !spec.isLegacy) ||
+                                (!state.setupFromSettings && alreadyAdded && !spec.isLegacy)
                             val checked = isChecked(spec)
                             Row(
                                 Modifier.fillMaxWidth()
@@ -525,8 +534,8 @@ private fun SetupScreen(state: WebAppState) {
                                 Spacer(Modifier.width(10.dp))
                                 Text(spec.displayName, Modifier.weight(1f), fontSize = 15.sp)
                                 val rowLabel = when {
-                                    nameConflict -> s.setupNameInUse
-                                    alreadyAdded && !checked -> s.setupHidden
+                                    nameConflict && !spec.isLegacy -> s.setupNameInUse
+                                    (alreadyAdded || nameConflict) && !checked -> s.setupHidden
                                     locked && alreadyAdded -> s.setupAlreadyAdded
                                     else -> null
                                 }

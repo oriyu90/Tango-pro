@@ -83,6 +83,22 @@ class SharedCoreTest {
             assertEquals(spec.language, StudyLanguage.fromCode(spec.language).code, spec.id)
             assertTrue(StudyLanguage.fromCode(spec.language).speechTag != null, spec.id)
         }
+        // 2026-12-31 English replacement: nine new combined books
+        // are offered; the sixteen old books are legacy-only.
+        val english = BundledGroupCatalog.all.filter { it.language == "en" }
+        assertEquals(25, english.size)
+        assertEquals(9, english.count { !it.isLegacy })
+        assertEquals(16, english.count { it.isLegacy })
+        assertTrue(english.filter { it.isLegacy }.all { it.displayName.endsWith("（旧）") })
+        assertTrue(english.filter { it.isLegacy }.all { it.legacyNames.size == 1 })
+        assertEquals(
+            listOf(
+                "Lv.1中学入門単熟語", "Lv.2中学初級単熟語", "Lv.3中学中級単熟語",
+                "Lv.4中学上級単熟語", "Lv.5高校入門単熟語", "Lv.6高校初級単熟語",
+                "Lv.7高校中級単熟語", "Lv.8高校上級単熟語", "Lv.9発展単熟語",
+            ),
+            english.filter { !it.isLegacy }.map { it.displayName },
+        )
         val portuguese = BundledGroupCatalog.all.filter { it.language == "pt" }
         assertEquals(
             listOf("ポルトガル語入門単語", "ポルトガル語初級単語", "ポルトガル語中級単語"),

@@ -67,13 +67,13 @@ class WebRepositoryContractTest {
         assertTrue(info.needsSetup)
 
         val fakeCsv: suspend (String) -> String = { "word,意味\n" }
-        val selected = setOf("basic_chinese", "v2_lv1_intro_words")
+        val selected = setOf("basic_chinese", "v3_en_lv1_junior_intro")
         repository.completeSetup(selected, { _, _ -> }, fakeCsv)
         val names = repository.groupsDirect().map { it.name }
         assertEquals(3, names.size)
         assertTrue("自作" in names)
         assertTrue("中国語入門単語" in names)
-        assertTrue("Lv.1中学入門英単語" in names)
+        assertTrue("Lv.1中学入門単熟語" in names)
 
         info = repository.setupInfo()
         assertTrue(info.setupCompleted)
@@ -192,19 +192,19 @@ class WebRepositoryContractTest {
     fun managementHidesAndShowsStandardBooksWithoutDeletingHistory() = runTest {
         val repository = WebRepository.open(":memory:")
         val fakeCsv: suspend (String) -> String = { "word,意味\n" }
-        repository.completeSetup(setOf("v2_lv1_intro_words", "basic_chinese"), { _, _ -> }, fakeCsv)
-        val english = repository.groupsDirect().single { it.name == "Lv.1中学入門英単語" }
+        repository.completeSetup(setOf("v3_en_lv1_junior_intro", "basic_chinese"), { _, _ -> }, fakeCsv)
+        val english = repository.groupsDirect().single { it.name == "Lv.1中学入門単熟語" }
         val word = repository.wordsDirect(english.id).single()
         repository.recordResult(word.id, correct = true)
 
         // Uncheck the English book in management: hidden, not deleted.
         repository.applyBundledVisibility(setOf("basic_chinese"), { _, _ -> }, fakeCsv)
         var info = repository.setupInfo()
-        assertTrue("v2_lv1_intro_words" in info.hiddenBundledIds)
+        assertTrue("v3_en_lv1_junior_intro" in info.hiddenBundledIds)
         assertEquals(setOf(english.id), info.hiddenGroupIds)
-        assertTrue("v2_lv1_intro_words" in info.addedBundledIds)
+        assertTrue("v3_en_lv1_junior_intro" in info.addedBundledIds)
         // A hidden book is decided: setup must not re-offer it.
-        assertFalse("v2_lv1_intro_words" in info.pendingBundledIds)
+        assertFalse("v3_en_lv1_junior_intro" in info.pendingBundledIds)
         assertFalse(info.needsSetup)
         assertEquals(2, repository.groupsDirect().size)
         assertEquals(1, repository.wordsDirect(english.id).single().studyCount)
@@ -212,7 +212,7 @@ class WebRepositoryContractTest {
         // Re-checking shows the same group with its history intact,
         // and checking a not-yet-imported book imports it.
         repository.applyBundledVisibility(
-            setOf("basic_chinese", "v2_lv1_intro_words", "french_lv1_words"),
+            setOf("basic_chinese", "v3_en_lv1_junior_intro", "french_lv1_words"),
             { _, _ -> }, fakeCsv,
         )
         info = repository.setupInfo()
@@ -224,7 +224,7 @@ class WebRepositoryContractTest {
 
         // Applying the same selection again is idempotent.
         repository.applyBundledVisibility(
-            setOf("basic_chinese", "v2_lv1_intro_words", "french_lv1_words"),
+            setOf("basic_chinese", "v3_en_lv1_junior_intro", "french_lv1_words"),
             { _, _ -> }, fakeCsv,
         )
         assertEquals(3, repository.groupsDirect().size)
@@ -253,24 +253,78 @@ class WebRepositoryContractTest {
     fun renamedImportedBookStaysRecognisedAndHideable() = runTest {
         val repository = WebRepository.open(":memory:")
         val fakeCsv: suspend (String) -> String = { "word,意味\n" }
-        repository.completeSetup(setOf("v2_lv1_intro_words"), { _, _ -> }, fakeCsv)
+        repository.completeSetup(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
         val imported = repository.groupsDirect().single()
         repository.updateGroup(imported.copy(name = "自分用に改名"))
 
         // Still the same standard book: not pending, not duplicated.
         var info = repository.setupInfo()
-        assertTrue("v2_lv1_intro_words" in info.addedBundledIds)
+        assertTrue("v3_en_lv1_junior_intro" in info.addedBundledIds)
         assertFalse(info.needsSetup)
-        repository.completeSetup(setOf("v2_lv1_intro_words"), { _, _ -> }, fakeCsv)
+        repository.completeSetup(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
         assertEquals(1, repository.groupsDirect().size)
 
         // And it can be hidden/shown from management by group id.
         repository.applyBundledVisibility(emptySet(), { _, _ -> }, fakeCsv)
         info = repository.setupInfo()
         assertEquals(setOf(imported.id), info.hiddenGroupIds)
-        repository.applyBundledVisibility(setOf("v2_lv1_intro_words"), { _, _ -> }, fakeCsv)
+        repository.applyBundledVisibility(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
         info = repository.setupInfo()
         assertTrue(info.hiddenGroupIds.isEmpty())
         assertEquals("自分用に改名", repository.groupsDirect().single().name)
+    }
+
+    @Test
+    fun legacyEnglishBooksAreHiddenFromNewUsersAndChoiceOfferedToExisting() = runTest {
+        val fakeCsv: suspend (String) -> String = { "word,意味\n" }
+        // New user: legacy English books are not pending, are never
+        // imported even if selected, and cannot be added later.
+        val fresh = WebRepository.open(":memory:")
+        var info = fresh.setupInfo()
+        assertTrue(info.pendingBundledIds.none { it.startsWith("v2_") })
+        assertTrue("v3_en_lv1_junior_intro" in info.pendingBundledIds)
+        assertTrue("v3_en_lv9_expert" in info.pendingBundledIds)
+        fresh.completeSetup(setOf("v2_lv1_intro_words", "v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
+        assertEquals(listOf("Lv.1中学入門単熟語"), fresh.groupsDirect().map { it.name })
+        assertFalse(fresh.addBundledGroup("v2_lv1_intro_words", fakeCsv))
+        fresh.applyBundledVisibility(setOf("v2_lv1_intro_words", "v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
+        assertEquals(1, fresh.groupsDirect().size)
+
+        // Existing user who imported the old book under its old name
+        // (simulated by importing, then renaming back to the old
+        // name while keeping the recorded group id): the update
+        // setup offers the new books, renames the old book to
+        // "<old name>（旧）", and unchecking it hides it without
+        // deleting its history.
+        val existing = WebRepository.open(":memory:")
+        existing.completeSetup(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
+        val imported = existing.groupsDirect().single()
+        // Point the legacy marker at this group by re-importing via
+        // management is not possible for legacy books, so simulate
+        // the pre-replacement state directly: rename to the old
+        // name and record history.
+        existing.updateGroup(imported.copy(name = "Lv.1中学入門英単語"))
+        val word = existing.wordsDirect(imported.id).single()
+        existing.recordResult(word.id, correct = true)
+        info = existing.setupInfo()
+        // Present by legacy name: not pending, never duplicated.
+        assertFalse("v2_lv1_intro_words" in info.pendingBundledIds)
+        // Unchecking the old book in the update setup renames it
+        // to （旧） and hides it; history is kept, nothing deleted.
+        existing.completeSetup(setOf("v3_en_lv2_junior_beginner"), { _, _ -> }, fakeCsv)
+        val names = existing.groupsDirect().map { it.name }
+        assertTrue("Lv.1中学入門英単語（旧）" in names)
+        info = existing.setupInfo()
+        assertTrue("v2_lv1_intro_words" in info.hiddenBundledIds)
+        assertEquals(setOf(imported.id), info.hiddenGroupIds)
+        assertEquals(1, existing.wordsDirect(imported.id).single().studyCount)
+        // Re-checking in management shows it again with history.
+        existing.applyBundledVisibility(
+            setOf("v2_lv1_intro_words", "v3_en_lv1_junior_intro", "v3_en_lv2_junior_beginner"),
+            { _, _ -> }, fakeCsv,
+        )
+        info = existing.setupInfo()
+        assertTrue(info.hiddenGroupIds.isEmpty())
+        assertEquals(1, existing.wordsDirect(imported.id).single().studyCount)
     }
 }

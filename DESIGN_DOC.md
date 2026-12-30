@@ -75,12 +75,12 @@ MainActivity
 
 ### Android / Web共有境界
 
-ADR 0002に基づき、`shared` KMP moduleでplatform-neutralなmodel、学習状態・周回・出題条件・4択生成・回答正規化、逐次CSV codec、組み込みcatalog（Web 23冊）をAndroidとWebで共有する。既存Android Room 2 entity / DAO / migrationは変更せず、Webは`webApp`内のRoom 3 entity / DAOを使用する。Androidの既存`AnswerNormalizer`はshared実装へ委譲し、段階的共通化が実際のAndroid buildで検証される状態を維持する。
+ADR 0002に基づき、`shared` KMP moduleでplatform-neutralなmodel、学習状態・周回・出題条件・4択生成・回答正規化、逐次CSV codec、組み込みcatalog（Web 32冊、新規提示16冊＋旧英語16冊）をAndroidとWebで共有する。既存Android Room 2 entity / DAO / migrationは変更せず、Webは`webApp`内のRoom 3 entity / DAOを使用する。Androidの既存`AnswerNormalizer`はshared実装へ委譲し、段階的共通化が実際のAndroid buildで検証される状態を維持する。
 
 Web固有層は次の責務を持つ。
 
 - `WebAppState` / `WebApp`: Compose UI、単語帳別出題設定、session状態
-- `WebRepository`: Room 3 transaction、Flow、23冊投入、CSV、成績更新、archive merge
+- `WebRepository`: Room 3 transaction、Flow、32冊catalog判定・投入、CSV、成績更新、archive merge
 - `WebArchiveService`: format version 1、path / entry / hash / row / language検証
 - `BrowserPlatform` / `browser-bridge.js`: picker、download / share、Web Speech、Web Audio、Web Locks、永続storage要求
 - `sqliteWasmWorker`: AndroidX `WebWorkerSQLiteDriver`とSQLite Wasm OPFS VFSのprotocol adapter
@@ -181,22 +181,31 @@ CSVの公開仕様は [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) を参照する�
 | 安定ID | 物理ファイル名 | 表示名 |
 | --- | --- | --- |
 | basic_chinese | basic_chinese_words.csv | 中国語入門単語 |
-| v2_lv1_intro_words | lv1_intro_words.csv | Lv.1中学入門英単語 |
-| v2_lv1_intro_phrases | lv1_intro_phrases.csv | Lv.1中学入門英熟語 |
-| v2_lv2_junior_beginner_words | lv2_junior_beginner_words.csv | Lv.2中学初級英単語 |
-| v2_lv2_junior_beginner_phrases | lv2_junior_beginner_phrases.csv | Lv.2中学初級英熟語 |
-| v2_lv3_junior_intermediate_words | lv3_junior_intermediate_words.csv | Lv.3中学中級英単語 |
-| v2_lv3_junior_intermediate_phrases | lv3_junior_intermediate_phrases.csv | Lv.3中学中級英熟語 |
-| v2_lv4_high_intro_words | lv4_high_intro_words.csv | Lv.4高校入門英単語 |
-| v2_lv4_high_intro_phrases | lv4_high_intro_phrases.csv | Lv.4高校入門英熟語 |
-| v2_lv5_high_beginner_words | lv5_high_beginner_words.csv | Lv.5高校初級英単語 |
-| v2_lv5_high_beginner_phrases | lv5_high_beginner_phrases.csv | Lv.5高校初級英熟語 |
-| v2_lv6_high_intermediate_words | lv6_high_intermediate_words.csv | Lv.6高校中級英単語 |
-| v2_lv6_high_intermediate_phrases | lv6_high_intermediate_phrases.csv | Lv.6高校中級英熟語 |
-| v2_lv7_high_advanced_words | lv7_high_advanced_words.csv | Lv.7高校上級英単語 |
-| v2_lv7_high_advanced_phrases | lv7_high_advanced_phrases.csv | Lv.7高校上級英熟語 |
-| v2_lv8_expert_words | lv8_expert_words.csv | Lv.8発展英単語 |
-| v2_lv8_expert_phrases | lv8_expert_phrases.csv | Lv.8発展英熟語 |
+| v3_en_lv1_junior_intro | en_v3_lv1_junior_intro.csv | Lv.1中学入門単熟語 |
+| v3_en_lv2_junior_beginner | en_v3_lv2_junior_beginner.csv | Lv.2中学初級単熟語 |
+| v3_en_lv3_junior_intermediate | en_v3_lv3_junior_intermediate.csv | Lv.3中学中級単熟語 |
+| v3_en_lv4_junior_advanced | en_v3_lv4_junior_advanced.csv | Lv.4中学上級単熟語 |
+| v3_en_lv5_high_intro | en_v3_lv5_high_intro.csv | Lv.5高校入門単熟語 |
+| v3_en_lv6_high_beginner | en_v3_lv6_high_beginner.csv | Lv.6高校初級単熟語 |
+| v3_en_lv7_high_intermediate | en_v3_lv7_high_intermediate.csv | Lv.7高校中級単熟語 |
+| v3_en_lv8_high_advanced | en_v3_lv8_high_advanced.csv | Lv.8高校上級単熟語 |
+| v3_en_lv9_expert | en_v3_lv9_expert.csv | Lv.9発展単熟語 |
+| v2_lv1_intro_words | lv1_intro_words.csv | Lv.1中学入門英単語（旧） |
+| v2_lv1_intro_phrases | lv1_intro_phrases.csv | Lv.1中学入門英熟語（旧） |
+| v2_lv2_junior_beginner_words | lv2_junior_beginner_words.csv | Lv.2中学初級英単語（旧） |
+| v2_lv2_junior_beginner_phrases | lv2_junior_beginner_phrases.csv | Lv.2中学初級英熟語（旧） |
+| v2_lv3_junior_intermediate_words | lv3_junior_intermediate_words.csv | Lv.3中学中級英単語（旧） |
+| v2_lv3_junior_intermediate_phrases | lv3_junior_intermediate_phrases.csv | Lv.3中学中級英熟語（旧） |
+| v2_lv4_high_intro_words | lv4_high_intro_words.csv | Lv.4高校入門英単語（旧） |
+| v2_lv4_high_intro_phrases | lv4_high_intro_phrases.csv | Lv.4高校入門英熟語（旧） |
+| v2_lv5_high_beginner_words | lv5_high_beginner_words.csv | Lv.5高校初級英単語（旧） |
+| v2_lv5_high_beginner_phrases | lv5_high_beginner_phrases.csv | Lv.5高校初級英熟語（旧） |
+| v2_lv6_high_intermediate_words | lv6_high_intermediate_words.csv | Lv.6高校中級英単語（旧） |
+| v2_lv6_high_intermediate_phrases | lv6_high_intermediate_phrases.csv | Lv.6高校中級英熟語（旧） |
+| v2_lv7_high_advanced_words | lv7_high_advanced_words.csv | Lv.7高校上級英単語（旧） |
+| v2_lv7_high_advanced_phrases | lv7_high_advanced_phrases.csv | Lv.7高校上級英熟語（旧） |
+| v2_lv8_expert_words | lv8_expert_words.csv | Lv.8発展英単語（旧） |
+| v2_lv8_expert_phrases | lv8_expert_phrases.csv | Lv.8発展英熟語（旧） |
 | french_lv1_words | french_lv1_words.csv | フランス語入門単語 |
 | french_lv2_words | french_lv2_words.csv | フランス語初級単語 |
 | french_lv3_words | french_lv3_words.csv | フランス語中級単語 |
@@ -207,6 +216,8 @@ CSVの公開仕様は [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) を参照する�
 標準単語帳の命名ルール（2026-12-27決定）: 英語は試験対策のためレベル付き（`Lv.<n><段階>英単語/英熟語`）、その他の言語は「言語名＋入門単語／初級単語／中級単語／上級単語／発展単語」とする。このルールで中国語・フランス語の表示名を変更した（旧名はcatalogの `legacyNames` に保持）。既存ユーザーが旧名で投入済みの単語帳は改名せず、旧名でも同一の標準冊として判定するため、セットアップ再表示・重複投入は起きない。学習記録ZIPの完全一致判定は単語帳名を含まないため影響はない。Android / macOSのcatalog表示名（中国語基本単語）は現時点で変更しておらず、次回リリース時に揃えるか判断する。
 
 フランス語3冊とポルトガル語3冊は現時点でWeb版catalogだけに追加し、Android / macOSのcatalogと投入挙動は変更しない（CSV資産自体は共通assetsに置く）。Web版は初回だけでなく、未判定の標準冊が追加された既存ユーザーにもセットアップ画面を1回表示する。完了・スキップ時に全catalogへ判定マーカーを記録するため、次にcatalogが増えるまで再表示しない。既存・自作単語帳は削除・上書き・改名せず、同名の自作単語帳がある標準冊は投入しない。2026-12-27にフランス語3冊のCSV内容を監査済み版へ差し替え（入門1000語・初級1000語・中級1061語）、ポルトガル語入門1000語・初級1000語・中級414語を追加した。フランス語は安定IDと表示名を維持するため、投入済みの既存単語帳は上書きされず、新規投入・管理画面からの追加時に新内容が使われる。ポルトガル語は新規IDのため既存ユーザーへセットアップが1回表示される。Androidは安定IDごとのSharedPreferencesキーで冊子単位の投入完了を記録する。macOSは `bundledCatalogVersion = 2` を保存し、旧 `bundledImportCompleted` は世代1として解釈する。v2移行では既存単語帳を削除せず、新しい表示名が未登録の標準冊子だけを追加する。世代2の完了後にユーザーが削除した標準単語帳は再生成しない。
+
+2026-12-31に英語標準単語帳を入れ替えた（Web版）。従来のLv.1〜8英単語・英熟語16冊（`v2_*`）は表示名末尾に「（旧）」を付けた `isLegacy` 冊としてcatalogに残し、新規ユーザーには提示・投入しない。代わりに中学入門〜高校上級＋発展の単熟語9冊（`v3_en_*`、各1,000語・発展303語）を新規提示する。既存ユーザーには未判定の新規9冊があるためセットアップ画面が1回表示され、新規冊の表示（チェック）と旧冊の非表示（チェックを外す）をその場で選べる。旧冊は削除せず、非表示でも単語帳と学習履歴を保持し、管理画面で再表示できる。投入済み旧冊は「（旧）」付き名へ改名する（判定マーカーのgroupIdで特定できる冊は起動時、それ以外で旧名完全一致の冊はセットアップ／管理画面でのユーザー操作時）。自作単語帳は原則不干渉だが、旧標準名と完全一致する冊は旧冊として扱われる。Android / macOSのcatalogと投入挙動は今回変更しない（新CSV資産自体は共通assetsに置くため次回リリース時に揃えるか判断する）。OPFS保存先・DBスキーマ・CSV/ZIP形式は変更しない。
 
 Web版の設定「標準単語帳を管理」では、表示する標準単語帳を選べる（2026-12-27）。チェックが表示中を意味し、投入済みの冊はチェックを外すと非表示になる。非表示は削除ではなく、単語帳と学習履歴は保持され、サイドバーと結合ダイアログの一覧から外れるだけであり、チェックを入れ直せば履歴そのままで再表示される。未投入の冊はチェックで投入＋表示になる。表示状態は `app_meta` の `hidden.<安定ID>`（対象groupId）で持ち、DBスキーマは変更しない。非表示の冊は判定マーカー済みのためセットアップで再提示・再投入されない。同名の自作単語帳がある標準冊は自作優先で管理対象外とし、自作単語帳自体も表示切り替えの対象にしない。投入時に判定マーカーへgroupIdを記録するため、改名した投入済み冊も同一の標準冊として判定する。
 

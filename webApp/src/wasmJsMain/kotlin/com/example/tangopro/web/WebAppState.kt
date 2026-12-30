@@ -182,6 +182,7 @@ class WebAppState(
         scope.launch { repository.groupStats.collectLatest { groupStats = it } }
         scope.launch {
             try {
+                repository.renameLegacyBundledGroups()
                 val info = repository.setupInfo()
                 hiddenGroupIds = info.hiddenGroupIds
                 setupHiddenIds = info.hiddenBundledIds
@@ -198,7 +199,19 @@ class WebAppState(
                         // declined/deleted books stay unchecked, added
                         // books are shown as added, and a same-name user
                         // book blocks (and is never touched by) setup.
-                        setupSelectedIds = info.pendingBundledIds
+                        // Pending (new) books start checked. Legacy
+                        // books the user already has also start
+                        // checked when visible, so unchecking one in
+                        // this update setup hides it.
+                        setupSelectedIds = info.pendingBundledIds +
+                            com.example.tangopro.domain.BundledGroupCatalog.all
+                                .filter {
+                                    it.isLegacy &&
+                                        (it.id in info.addedBundledIds ||
+                                            it.id in info.nameConflictBundledIds) &&
+                                        it.id !in info.hiddenBundledIds
+                                }
+                                .map { it.id }
                         setupAddedIds = info.addedBundledIds
                         setupNameConflictIds = info.nameConflictBundledIds
                         setupIsReturning = info.isReturningSetup
@@ -239,8 +252,9 @@ class WebAppState(
         // checked either way. Name conflicts stay unselectable.
         val tabIds = com.example.tangopro.domain.BundledGroupCatalog.all
             .filter { language == null || it.language == language }
+            .filter { !it.isLegacy || it.id in setupAddedIds || it.id in setupNameConflictIds }
+            .filter { it.isLegacy || it.id !in setupNameConflictIds }
             .map { it.id }
-            .filter { it !in setupNameConflictIds }
             .toSet()
         setupSelectedIds = setupSelectedIds + tabIds
     }
@@ -263,7 +277,10 @@ class WebAppState(
         scope.launch {
             runBusy(strings.preparingDatabase) {
                 val info = repository.setupInfo()
-                setupSelectedIds = info.addedBundledIds - info.hiddenBundledIds
+                setupSelectedIds = (info.addedBundledIds - info.hiddenBundledIds) +
+                    com.example.tangopro.domain.BundledGroupCatalog.all
+                        .filter { it.isLegacy && it.id in info.nameConflictBundledIds }
+                        .map { it.id }
                 setupAddedIds = info.addedBundledIds
                 setupNameConflictIds = info.nameConflictBundledIds
                 setupHiddenIds = info.hiddenBundledIds

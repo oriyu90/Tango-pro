@@ -34,7 +34,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         val existingNames = dao.getGroups().mapTo(mutableSetOf()) { it.name }
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
             val marker = "bundled.${spec.id}"
-            if (dao.getMeta(marker) != null || spec.isPresentIn(existingNames)) {
+            if (spec.isLegacy || dao.getMeta(marker) != null || spec.isPresentIn(existingNames)) {
                 markBundledDecided(spec.id)
             } else {
                 val groupId = importCsv(spec.displayName, spec.language, fetchBundledCsv(spec.assetFileName), appendAtEnd = true)
@@ -42,6 +42,25 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
                 dao.putMeta(AppMeta(marker, bundledGroupMarker(groupId)))
             }
             onProgress(index + 1, BundledGroupCatalog.all.size)
+        }
+    }
+
+    // 2026-12-31 English replacement: an app-imported legacy book
+    // (identified by its recorded group id, never by name alone, so
+    // a same-name user book is untouched) is renamed to its
+    // "<old name>（旧）" display name. History is kept; a book the
+    // user renamed themselves is left alone.
+    suspend fun renameLegacyBundledGroups() {
+        val groups = dao.getGroups()
+        val names = groups.mapTo(mutableSetOf()) { it.name }
+        for (spec in BundledGroupCatalog.all.filter { it.isLegacy }) {
+            val groupId = bundledMarkerGroupId(dao.getMeta("bundled.${spec.id}")) ?: continue
+            val group = groups.firstOrNull { it.id == groupId } ?: continue
+            if (group.name in spec.legacyNames && spec.displayName !in names) {
+                dao.updateGroup(group.copy(name = spec.displayName))
+                names -= group.name
+                names += spec.displayName
+            }
         }
     }
 
@@ -101,7 +120,9 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         val presentIds = presentByName + presentById + hiddenIds
         val nameConflictIds = (presentByName - decidedIds) - presentById
         val pendingIds = BundledGroupCatalog.all
-            .filter { it.id !in decidedIds && it.id !in presentIds }
+            // Legacy (superseded) books are never offered to users
+            // who do not already have them.
+            .filter { !it.isLegacy && it.id !in decidedIds && it.id !in presentIds }
             .mapTo(mutableSetOf()) { it.id }
         return SetupInfo(
             setupStarted = dao.getMeta(SETUP_STARTED_KEY) == "1",
@@ -129,6 +150,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         onProgress: (Int, Int) -> Unit,
         loadCsv: suspend (String) -> String = ::fetchBundledCsv,
     ) {
+        renameLegacyBundledGroups()
         val groups = dao.getGroups()
         val existingNames = groups.mapTo(mutableSetOf()) { it.name }
         val groupIds = groups.mapTo(mutableSetOf()) { it.id }
@@ -136,7 +158,34 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
             val markerGroupId = bundledMarkerGroupId(dao.getMeta("bundled.${spec.id}"))
             val alreadyPresent = spec.isPresentIn(existingNames) ||
                 (markerGroupId != null && markerGroupId in groupIds)
-            if (spec.id in selectedIds && !alreadyPresent) {
+            if (spec.isLegacy) {
+                // Update setup choice for existing users: checked
+                // keeps the old book visible, unchecked hides it
+                // (never deletes it or its history). A legacy book
+                // the user does not have is never imported.
+                // Marker-identified group, or (for users who
+                // imported before group ids were recorded) the
+                // exact old-name group the user just saw labelled
+                // （旧） in this setup and chose to show/hide.
+                val standardGroup = groups.firstOrNull { it.id == markerGroupId }
+                    ?: groups.firstOrNull { it.name in spec.allNames }
+                if (standardGroup != null) {
+                    if (standardGroup.name in spec.legacyNames &&
+                        groups.none { it.name == spec.displayName }
+                    ) {
+                        dao.updateGroup(standardGroup.copy(name = spec.displayName))
+                    }
+                    dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(standardGroup.id)))
+                    dao.putMeta(
+                        AppMeta(
+                            "hidden.${spec.id}",
+                            if (spec.id in selectedIds) "0" else standardGroup.id.toString(),
+                        ),
+                    )
+                } else {
+                    markBundledDecided(spec.id)
+                }
+            } else if (spec.id in selectedIds && !alreadyPresent) {
                 val groupId = importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
                 existingNames += spec.displayName
                 groupIds += groupId
@@ -169,6 +218,20 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         onProgress: (Int, Int) -> Unit,
         loadCsv: suspend (String) -> String = ::fetchBundledCsv,
     ) {
+        renameLegacyBundledGroups()
+        // Legacy exact-old-name groups (pre-marker imports) are
+        // renamed here, on the user's management action.
+        run {
+            val current = dao.getGroups()
+            val names = current.mapTo(mutableSetOf()) { it.name }
+            for (spec in BundledGroupCatalog.all.filter { it.isLegacy }) {
+                val group = current.firstOrNull { it.name in spec.legacyNames } ?: continue
+                if (spec.displayName !in names) {
+                    dao.updateGroup(group.copy(name = spec.displayName))
+                    names += spec.displayName
+                }
+            }
+        }
         val groups = dao.getGroups().toMutableList()
         BundledGroupCatalog.all.forEachIndexed { index, spec ->
             val marker = dao.getMeta("bundled.${spec.id}")
@@ -182,13 +245,20 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
             // keeps precedence.
             val standardGroup = groups.firstOrNull { it.id == markerGroupId }
                 ?: groups.firstOrNull { it.id == hiddenGroupId }
-                ?: if (marker != null) groups.firstOrNull { it.name in spec.allNames } else null
+                ?: if (marker != null || spec.isLegacy) {
+                    groups.firstOrNull { it.name in spec.allNames }
+                } else null
             val nameConflict = standardGroup == null &&
                 spec.isPresentIn(groups.mapTo(mutableSetOf()) { it.name })
             when {
                 nameConflict -> markBundledDecided(spec.id)
                 spec.id in visibleIds -> {
-                    if (standardGroup == null) {
+                    if (standardGroup == null && spec.isLegacy) {
+                        // Superseded book the user does not have:
+                        // never import it for a new user.
+                        dao.putMeta(AppMeta("hidden.${spec.id}", "0"))
+                        markBundledDecided(spec.id)
+                    } else if (standardGroup == null) {
                         val groupId = importCsv(
                             spec.displayName, spec.language,
                             loadCsv(spec.assetFileName), appendAtEnd = true,
@@ -223,6 +293,10 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         loadCsv: suspend (String) -> String = ::fetchBundledCsv,
     ): Boolean {
         val spec = BundledGroupCatalog.all.firstOrNull { it.id == specId } ?: return false
+        if (spec.isLegacy) {
+            markBundledDecided(spec.id)
+            return false
+        }
         if (spec.isPresentIn(dao.getGroups().mapTo(mutableSetOf()) { it.name })) {
             markBundledDecided(spec.id)
             return false
