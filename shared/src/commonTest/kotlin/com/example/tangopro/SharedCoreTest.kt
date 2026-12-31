@@ -93,12 +93,23 @@ class SharedCoreTest {
         assertTrue(english.filter { it.isLegacy }.all { it.legacyNames.size == 1 })
         assertEquals(
             listOf(
+                "Lv.1英単熟語", "Lv.2英単熟語", "Lv.3英単熟語",
+                "Lv.4英単熟語", "Lv.5英単熟語", "Lv.6英単熟語",
+                "Lv.7英単熟語", "Lv.8英単熟語", "Lv.9英単熟語",
+            ),
+            english.filter { !it.isLegacy }.map { it.displayName },
+        )
+        // 2027-01-01 rename: old stage names stay in legacyNames so
+        // already-imported books are recognised and renamed.
+        assertEquals(
+            listOf(
                 "Lv.1中学入門単熟語", "Lv.2中学初級単熟語", "Lv.3中学中級単熟語",
                 "Lv.4中学上級単熟語", "Lv.5高校入門単熟語", "Lv.6高校初級単熟語",
                 "Lv.7高校中級単熟語", "Lv.8高校上級単熟語", "Lv.9発展単熟語",
             ),
-            english.filter { !it.isLegacy }.map { it.displayName },
+            english.filter { !it.isLegacy }.map { it.legacyNames.single() },
         )
+        assertTrue(english.filter { !it.isLegacy }.all { it.renameImported })
         val portuguese = BundledGroupCatalog.all.filter { it.language == "pt" }
         assertEquals(
             listOf("ポルトガル語入門単語", "ポルトガル語初級単語", "ポルトガル語中級単語"),

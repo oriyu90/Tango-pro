@@ -73,7 +73,7 @@ class WebRepositoryContractTest {
         assertEquals(3, names.size)
         assertTrue("自作" in names)
         assertTrue("中国語入門単語" in names)
-        assertTrue("Lv.1中学入門単熟語" in names)
+        assertTrue("Lv.1英単熟語" in names)
 
         info = repository.setupInfo()
         assertTrue(info.setupCompleted)
@@ -193,7 +193,7 @@ class WebRepositoryContractTest {
         val repository = WebRepository.open(":memory:")
         val fakeCsv: suspend (String) -> String = { "word,意味\n" }
         repository.completeSetup(setOf("v3_en_lv1_junior_intro", "basic_chinese"), { _, _ -> }, fakeCsv)
-        val english = repository.groupsDirect().single { it.name == "Lv.1中学入門単熟語" }
+        val english = repository.groupsDirect().single { it.name == "Lv.1英単熟語" }
         val word = repository.wordsDirect(english.id).single()
         repository.recordResult(word.id, correct = true)
 
@@ -285,7 +285,7 @@ class WebRepositoryContractTest {
         assertTrue("v3_en_lv1_junior_intro" in info.pendingBundledIds)
         assertTrue("v3_en_lv9_expert" in info.pendingBundledIds)
         fresh.completeSetup(setOf("v2_lv1_intro_words", "v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
-        assertEquals(listOf("Lv.1中学入門単熟語"), fresh.groupsDirect().map { it.name })
+        assertEquals(listOf("Lv.1英単熟語"), fresh.groupsDirect().map { it.name })
         assertFalse(fresh.addBundledGroup("v2_lv1_intro_words", fakeCsv))
         fresh.applyBundledVisibility(setOf("v2_lv1_intro_words", "v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
         assertEquals(1, fresh.groupsDirect().size)
@@ -326,5 +326,46 @@ class WebRepositoryContractTest {
         info = existing.setupInfo()
         assertTrue(info.hiddenGroupIds.isEmpty())
         assertEquals(1, existing.wordsDirect(imported.id).single().studyCount)
+    }
+
+    @Test
+    fun renamedEnglishBooksAreRenamedOnLaunchKeepingHistory() = runTest {
+        // Existing user who imported Lv.1 under the pre-2027-01-01
+        // stage name (simulated by importing, then renaming back
+        // while keeping the recorded group id): launch renaming
+        // moves it to "Lv.1英単熟語" with history intact, and setup
+        // does not re-offer it.
+        val fakeCsv: suspend (String) -> String = { "word,意味\n" }
+        val repository = WebRepository.open(":memory:")
+        repository.completeSetup(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
+        val imported = repository.groupsDirect().single()
+        repository.updateGroup(imported.copy(name = "Lv.1中学入門単熟語"))
+        val word = repository.wordsDirect(imported.id).single()
+        repository.recordResult(word.id, correct = true)
+
+        repository.renameLegacyBundledGroups()
+        val groups = repository.groupsDirect()
+        assertEquals(1, groups.size)
+        assertEquals(imported.id, groups.single().id)
+        assertEquals("Lv.1英単熟語", groups.single().name)
+        assertEquals(1, repository.wordsDirect(imported.id).single().studyCount)
+        val info = repository.setupInfo()
+        assertFalse("v3_en_lv1_junior_intro" in info.pendingBundledIds)
+        assertFalse(info.needsSetup)
+
+        // A same-name user book with no recorded group id is never
+        // renamed, and a book the user renamed themselves is left
+        // alone.
+        val custom = WebRepository.open(":memory:")
+        val customId = custom.importCsv("Lv.2中学初級単熟語", "en", "apple,りんご\n")
+        custom.renameLegacyBundledGroups()
+        assertEquals("Lv.2中学初級単熟語", custom.groupsDirect().single { it.id == customId }.name)
+
+        val ownName = WebRepository.open(":memory:")
+        ownName.completeSetup(setOf("v3_en_lv1_junior_intro"), { _, _ -> }, fakeCsv)
+        val own = ownName.groupsDirect().single()
+        ownName.updateGroup(own.copy(name = "自分用に改名"))
+        ownName.renameLegacyBundledGroups()
+        assertEquals("自分用に改名", ownName.groupsDirect().single().name)
     }
 }

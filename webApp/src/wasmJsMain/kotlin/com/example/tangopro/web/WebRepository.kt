@@ -45,15 +45,17 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         }
     }
 
-    // 2026-12-31 English replacement: an app-imported legacy book
-    // (identified by its recorded group id, never by name alone, so
-    // a same-name user book is untouched) is renamed to its
-    // "<old name>（旧）" display name. History is kept; a book the
-    // user renamed themselves is left alone.
+    // Renamed standard books: an app-imported book (identified by
+    // its recorded group id, never by name alone, so a same-name
+    // user book is untouched) still carrying a legacyName is
+    // renamed to the current display name. Covers the 2026-12-31
+    // legacy English books ("<old name>（旧）") and the 2027-01-01
+    // English rename to "Lv.<n>英単熟語". History is kept; a book
+    // the user renamed themselves is left alone.
     suspend fun renameLegacyBundledGroups() {
         val groups = dao.getGroups()
         val names = groups.mapTo(mutableSetOf()) { it.name }
-        for (spec in BundledGroupCatalog.all.filter { it.isLegacy }) {
+        for (spec in BundledGroupCatalog.all.filter { it.isLegacy || it.renameImported }) {
             val groupId = bundledMarkerGroupId(dao.getMeta("bundled.${spec.id}")) ?: continue
             val group = groups.firstOrNull { it.id == groupId } ?: continue
             if (group.name in spec.legacyNames && spec.displayName !in names) {
