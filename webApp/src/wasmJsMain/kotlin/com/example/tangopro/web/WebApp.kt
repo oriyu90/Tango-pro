@@ -165,9 +165,37 @@ private val TangoShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-// Shared layout rhythm: one content column width, one page gutter, one
-// card padding, and one control height across dashboard, words, study,
-// and summary so screens feel like a single surface at any viewport.
+// Shared size system for every screen, so text and controls keep the
+// same proportion at any viewport (phone, PC, Safari standalone):
+//
+// Type scale (sp, defined once in TangoTheme typography; screens pick
+// a style, never a raw size, except the study question/choices whose
+// size follows the user's question-text setting):
+//   11 labelSmall   badges, tags, legends, hints
+//   12 bodySmall    secondary text, notes, counts
+//   14 bodyMedium   standard body text, settings labels
+//   15 labelLarge   button / chip / field labels
+//   16 bodyLarge    list primary text, card titles (titleMedium)
+//   18 titleLarge   emphasized numbers
+//   20 headlineSmall screen titles, dialog titles
+//   22 headlineMedium brand ("Tango pro") everywhere
+//   24 headlineLarge wordbook name, summary title
+//   28/32/40 display setup brand line is 22; score is 40
+// Line heights are 1.5x body, ~1.3x titles, set in the typography.
+//
+// Spacing scale (dp): 4 / 8 / 12 / 16 / 20 / 24 only.
+//   PageGutter 20 (16 on compact study), CardPadding 16,
+//   DialogPadding 24, section gap 12, item gap 8, tight gap 4.
+//
+// Control heights (dp): ChipHeight 40, ControlHeight 48 (every
+// button's minimum, the tap floor), PrimaryControlHeight 52,
+// list rows 52. Choice buttons never go below ControlHeight.
+//
+// Content widths (dp): Content/Study 720, Words 880, StudyWide
+// 1040, Dialog 520. Breakpoints: rail layout >= 700 wide, action
+// grid 3 columns >= 560 content, study phone < 600, study wide
+// (side-by-side) >= 640 and landscape, compact height < 560 study /
+// < 520 setup (scroll fallback thresholds, purpose-specific).
 private val ContentMaxWidth = 720.dp
 private val StudyMaxWidth = 720.dp
 private val StudyWideMaxWidth = 1040.dp
@@ -175,9 +203,12 @@ private val WordsMaxWidth = 880.dp
 private val DialogMaxWidth = 520.dp
 private val PageGutter = 20.dp
 private val PageGutterCompact = 16.dp
-private val CardPadding = 18.dp
+private val CardPadding = 16.dp
+private val DialogPadding = 24.dp
+private val ChipHeight = 40.dp
 private val ControlHeight = 48.dp
 private val PrimaryControlHeight = 52.dp
+private val ListRowHeight = 52.dp
 
 // Achievement tape colors (meaning only): learned green, vague yellow,
 // still-wrong red, unstudied gray. Fixed hues stay legible on both themes.
@@ -262,11 +293,11 @@ fun DatabaseLockedScreen() {
             OutlinedCard(Modifier.widthIn(max = DialogMaxWidth).fillMaxWidth()) {
                 Column(
                     Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    Arrangement.spacedBy(10.dp),
+                        .padding(DialogPadding),
+                    Arrangement.spacedBy(12.dp),
                     Alignment.CenterHorizontally,
                 ) {
-                    Text(s.lockedTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(s.lockedTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     Text(
                         s.lockedMessage,
                         textAlign = TextAlign.Center,
@@ -287,40 +318,34 @@ private fun TangoTheme(
     // symbols used by arbitrary UTF-8 CSV vocabulary.
     val fontFamily = FontFamily(Font(Res.font.tango_pro_unicode))
     val colors = if (darkTheme) TangoDark else TangoLight
-    MaterialTheme(colorScheme = colors, shapes = TangoShapes) {
-        val base = MaterialTheme.typography
-        val typography = base.copy(
-            displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
-            displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
-            displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
-            headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
-            headlineMedium = base.headlineMedium.copy(fontFamily = fontFamily),
-            headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
-            titleLarge = base.titleLarge.copy(fontFamily = fontFamily),
-            titleMedium = base.titleMedium.copy(fontFamily = fontFamily),
-            titleSmall = base.titleSmall.copy(fontFamily = fontFamily),
-            bodyLarge = base.bodyLarge.copy(fontFamily = fontFamily),
-            bodyMedium = base.bodyMedium.copy(fontFamily = fontFamily),
-            bodySmall = base.bodySmall.copy(fontFamily = fontFamily),
-            labelLarge = base.labelLarge.copy(fontFamily = fontFamily),
-            labelMedium = base.labelMedium.copy(fontFamily = fontFamily),
-            labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
-            displayLargeEmphasized = base.displayLargeEmphasized.copy(fontFamily = fontFamily),
-            displayMediumEmphasized = base.displayMediumEmphasized.copy(fontFamily = fontFamily),
-            displaySmallEmphasized = base.displaySmallEmphasized.copy(fontFamily = fontFamily),
-            headlineLargeEmphasized = base.headlineLargeEmphasized.copy(fontFamily = fontFamily),
-            headlineMediumEmphasized = base.headlineMediumEmphasized.copy(fontFamily = fontFamily),
-            headlineSmallEmphasized = base.headlineSmallEmphasized.copy(fontFamily = fontFamily),
-            titleLargeEmphasized = base.titleLargeEmphasized.copy(fontFamily = fontFamily),
-            titleMediumEmphasized = base.titleMediumEmphasized.copy(fontFamily = fontFamily),
-            titleSmallEmphasized = base.titleSmallEmphasized.copy(fontFamily = fontFamily),
-            bodyLargeEmphasized = base.bodyLargeEmphasized.copy(fontFamily = fontFamily),
-            bodyMediumEmphasized = base.bodyMediumEmphasized.copy(fontFamily = fontFamily),
-            bodySmallEmphasized = base.bodySmallEmphasized.copy(fontFamily = fontFamily),
-            labelLargeEmphasized = base.labelLargeEmphasized.copy(fontFamily = fontFamily),
-            labelMediumEmphasized = base.labelMediumEmphasized.copy(fontFamily = fontFamily),
-            labelSmallEmphasized = base.labelSmallEmphasized.copy(fontFamily = fontFamily),
+    // One type scale for the whole app (see the size-system comment
+    // above the layout tokens). Material defaults are not used:
+    // they made unstyled text 16sp while neighbouring explicit text
+    // was 12-15sp, so the standard size never matched the controls.
+    fun style(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Normal) =
+        androidx.compose.ui.text.TextStyle(
+            fontFamily = fontFamily,
+            fontSize = size.sp,
+            lineHeight = lineHeight.sp,
+            fontWeight = weight,
         )
+    val typography = androidx.compose.material3.Typography(
+        displayLarge = style(40, 48, FontWeight.ExtraBold),
+        displayMedium = style(32, 40, FontWeight.ExtraBold),
+        displaySmall = style(28, 36, FontWeight.ExtraBold),
+        headlineLarge = style(24, 32, FontWeight.ExtraBold),
+        headlineMedium = style(22, 30, FontWeight.ExtraBold),
+        headlineSmall = style(20, 28, FontWeight.Bold),
+        titleLarge = style(18, 26, FontWeight.Bold),
+        titleMedium = style(16, 24, FontWeight.Bold),
+        titleSmall = style(14, 20, FontWeight.SemiBold),
+        bodyLarge = style(16, 24),
+        bodyMedium = style(14, 21),
+        bodySmall = style(12, 18),
+        labelLarge = style(15, 20, FontWeight.Medium),
+        labelMedium = style(12, 16, FontWeight.SemiBold),
+        labelSmall = style(11, 16, FontWeight.Medium),
+    )
         MaterialTheme(colorScheme = colors, typography = typography, shapes = TangoShapes, content = content)
     }
 }
@@ -416,8 +441,8 @@ private fun SetupScreen(state: WebAppState) {
                 else Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 Arrangement.spacedBy(12.dp),
             ) {
-                Text("Tango pro", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (state.setupFromSettings) s.manageBundledWordbooks else s.setupTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Tango pro", style = MaterialTheme.typography.headlineMedium)
+                Text(if (state.setupFromSettings) s.manageBundledWordbooks else s.setupTitle, style = MaterialTheme.typography.headlineSmall)
                 Text(
                     when {
                         state.setupFromSettings -> s.setupManageWelcome
@@ -425,16 +450,16 @@ private fun SetupScreen(state: WebAppState) {
                         else -> s.setupWelcome
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(CardPadding), Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(s.setupBundledTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(s.setupBundledTitle, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     if (state.setupFromSettings) s.setupManageNote else s.setupBundledNote,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -443,7 +468,7 @@ private fun SetupScreen(state: WebAppState) {
                                     catalog.count { isChecked(it) },
                                     catalog.size,
                                 ),
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -454,7 +479,7 @@ private fun SetupScreen(state: WebAppState) {
                             FilterChip(
                                 selected = selectedTab == null,
                                 onClick = { selectedTab = null },
-                                modifier = Modifier.heightIn(min = 40.dp),
+                                modifier = Modifier.heightIn(min = ChipHeight),
                                 label = { Text(s.setupAllLanguages) },
                                 colors = chipColors(),
                             )
@@ -464,7 +489,7 @@ private fun SetupScreen(state: WebAppState) {
                                 FilterChip(
                                     selected = selectedTab == language,
                                     onClick = { selectedTab = language },
-                                    modifier = Modifier.heightIn(min = 40.dp),
+                                    modifier = Modifier.heightIn(min = ChipHeight),
                                     label = {
                                         Text(
                                             "${UiLanguage.entries.firstOrNull { it.code == language }?.nativeName ?: language.uppercase()} $chosen/${inLanguage.size}",
@@ -503,7 +528,7 @@ private fun SetupScreen(state: WebAppState) {
                             val checked = isChecked(spec)
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = ListRowHeight)
                                     .clip(MaterialTheme.shapes.small)
                                     .toggleable(
                                         value = checked,
@@ -527,17 +552,17 @@ private fun SetupScreen(state: WebAppState) {
                                 Box(
                                     Modifier.clip(RoundedCornerShape(8.dp))
                                         .background(roundBadgeColor(1))
-                                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
                                 ) {
                                     Text(
                                         spec.language.uppercase().take(2),
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = Color.White,
                                     )
                                 }
-                                Spacer(Modifier.width(10.dp))
-                                Text(spec.displayName, Modifier.weight(1f), fontSize = 15.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(spec.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 val rowLabel = when {
                                     nameConflict && !spec.isLegacy -> s.setupNameInUse
                                     (alreadyAdded || nameConflict) && !checked -> s.setupHidden
@@ -547,7 +572,7 @@ private fun SetupScreen(state: WebAppState) {
                                 if (rowLabel != null) {
                                     Text(
                                         rowLabel,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -557,27 +582,27 @@ private fun SetupScreen(state: WebAppState) {
                 }
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(CardPadding), Arrangement.spacedBy(8.dp)) {
-                        Text(s.setupOwnTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(s.setupOwnTitle, style = MaterialTheme.typography.titleMedium)
                         Text(
                             s.setupOwnNote,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val ownAddedCount = state.groups.count { group -> catalog.none { spec -> group.name in spec.allNames } }
                         if (ownAddedCount > 0) {
-                            Text(s.setupOwnAdded(ownAddedCount), fontSize = 13.sp)
+                            Text(s.setupOwnAdded(ownAddedCount), style = MaterialTheme.typography.bodyMedium)
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = state::importCsv,
                                 modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                                 colors = neutralOutlinedButtonColors(),
-                            ) { Text(s.addFromCsv, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                            ) { Text(s.addFromCsv, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
                             OutlinedButton(
                                 onClick = state::importStudyArchive,
                                 modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                                 colors = neutralOutlinedButtonColors(),
-                            ) { Text(s.loadArchive, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                            ) { Text(s.loadArchive, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
                         }
                     }
                 }
@@ -590,7 +615,7 @@ private fun SetupScreen(state: WebAppState) {
                 Text(
                     if (state.setupFromSettings) s.setupApply else s.setupStart,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                 )
             }
             TextButton(
@@ -635,7 +660,7 @@ private fun Dashboard(state: WebAppState) {
                         Arrangement.SpaceBetween,
                         Alignment.CenterVertically,
                     ) {
-                        Text("Tango pro", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Tango pro", style = MaterialTheme.typography.headlineMedium)
                         OutlinedButton(
                             onClick = { showGroups = !showGroups },
                             modifier = Modifier.heightIn(min = ControlHeight),
@@ -666,16 +691,16 @@ private fun GroupRail(
     Column(
         modifier
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = PageGutterCompact, vertical = PageGutter),
+            .padding(horizontal = PageGutter, vertical = PageGutter),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             if (showTitle) {
                 Column {
-                    Text("Tango pro", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(s.tagline, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tango pro", style = MaterialTheme.typography.headlineMedium)
+                    Text(s.tagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                Text(s.wordbooks, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(s.wordbooks, style = MaterialTheme.typography.titleMedium)
             }
             TextButton(
                 onClick = state::importCsv,
@@ -688,7 +713,7 @@ private fun GroupRail(
         // pushing the header off-screen or disabling scroll on short windows.
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 4.dp),
         ) {
             items(state.visibleGroups, key = { it.id }) { group ->
@@ -711,22 +736,22 @@ private fun GroupRail(
                             state.selectGroup(group)
                             onGroupSelected()
                         }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                 ) {
                     val round = state.rounds[group.id] ?: 1
                     Column(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             // Language badge whose color advances with the round:
                             // 1 gray, 2 blue, 3 purple, 4+ magenta.
                             Box(
                                 Modifier.clip(RoundedCornerShape(8.dp))
                                     .background(roundBadgeColor(round))
-                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     group.language.uppercase().take(2),
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = Color.White,
                                 )
                             }
@@ -736,11 +761,11 @@ private fun GroupRail(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                 )
                                 Text(
                                     s.roundLabel(round),
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -751,11 +776,11 @@ private fun GroupRail(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         // Tape + round-color legend so the sidebar encoding is readable.
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             LegendDot(TapeLearned, s.learned)
@@ -764,7 +789,7 @@ private fun GroupRail(
             LegendDot(TapeUnstudied, s.unstudied)
         }
         Spacer(Modifier.height(4.dp))
-        Text(s.legendRoundColors, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(s.legendRoundColors, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -772,7 +797,7 @@ private fun GroupRail(
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -813,20 +838,21 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
     if (group == null) {
         // No visible wordbooks (none yet, or all standard books
         // hidden): the management screen is the way back.
-        Box(modifier.padding(24.dp), Alignment.Center) {
+        Box(modifier.padding(DialogPadding), Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(s.noWordbooks, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Button(onClick = state::importCsv) { Text(s.addFromCsv) }
+                Text(s.noWordbooks, style = MaterialTheme.typography.headlineSmall)
+                Button(onClick = state::importCsv, modifier = Modifier.heightIn(min = ControlHeight)) { Text(s.addFromCsv) }
                 OutlinedButton(
                     onClick = state::openSetupFromSettings,
+                    modifier = Modifier.heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.manageBundledWordbooks) }
                 LaunchedEffect(Unit) { state.refreshInstallState() }
-                Text(s.installTitle, fontSize = 14.sp)
+                Text(s.installTitle, style = MaterialTheme.typography.bodyMedium)
                 when (state.installState) {
                     "installed" -> Text(
                         s.installInstalled,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     "prompt", "install-api" -> OutlinedButton(
@@ -836,12 +862,13 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                     ) { Text(s.installButton) }
                     else -> Text(
                         s.installHint,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 OutlinedButton(
                     onClick = state::importStudyArchive,
+                    modifier = Modifier.heightIn(min = ControlHeight),
                     colors = neutralOutlinedButtonColors(),
                 ) { Text(s.loadArchive) }
             }
@@ -866,10 +893,10 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(group.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(group.name, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${s.wordsCount(state.words.size)}・${s.roundLabel(state.currentRound)}",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -896,7 +923,7 @@ private fun DashboardContent(state: WebAppState, modifier: Modifier = Modifier) 
                 modifier = Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
                 enabled = state.words.isNotEmpty(),
                 shape = MaterialTheme.shapes.medium,
-            ) { Text(s.startStudy, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            ) { Text(s.startStudy, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
             ActionGrid(
                 actions = listOf<Pair<String, () -> Unit>>(
                     s.wordListEdit to state::showWords,
@@ -949,7 +976,7 @@ private fun ActionGrid(
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         ) {
-                            Text(label, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2)
+                            Text(label, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 2)
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -963,20 +990,20 @@ private fun ActionGrid(
 private fun ExternalWebsiteFooter(state: WebAppState) {
     val s = state.strings
     // Stay in the dashboard's scroll flow; never cover the study controls.
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             TextButton(
                 onClick = { openExternalWebsite("https://yukiorita.pages.dev/") },
                 modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                 colors = neutralTextButtonColors(),
-            ) { Text(s.developerSite, fontSize = 13.sp, textAlign = TextAlign.Center) }
+            ) { Text(s.developerSite, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
             TextButton(
                 onClick = { openExternalWebsite("https://yukiorita.pages.dev/projects/tango-pro/") },
                 modifier = Modifier.weight(1f).heightIn(min = ControlHeight),
                 colors = neutralTextButtonColors(),
-            ) { Text(s.homepage, fontSize = 13.sp, textAlign = TextAlign.Center) }
+            ) { Text(s.homepage, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
         }
-        Text(s.opensNewTab, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(s.opensNewTab, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -986,10 +1013,10 @@ private fun SimpleProgressCard(state: WebAppState) {
     val total = state.words.size.coerceAtLeast(1)
     val studied = state.words.count { it.studyCount > 0 }
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(s.studyProgress, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("${studied * 100 / total}%", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(s.studyProgress, style = MaterialTheme.typography.titleMedium)
+                Text("${studied * 100 / total}%", style = MaterialTheme.typography.titleLarge)
             }
             LinearProgressIndicator(
                 progress = { studied.toFloat() / total },
@@ -997,31 +1024,31 @@ private fun SimpleProgressCard(state: WebAppState) {
                 color = MaterialTheme.colorScheme.secondary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
-            Text(s.studiedOf(studied, state.words.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(s.studiedOf(studied, state.words.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun StudyOptions(state: WebAppState) {
     val s = state.strings
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(10.dp)) {
-            Text(s.studyOptionsTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(12.dp)) {
+            Text(s.studyOptionsTitle, style = MaterialTheme.typography.titleMedium)
             SectionLabel(s.answerMethod)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(state.multipleChoice, { state.setMultipleChoice(true) }, { Text(s.multipleChoice) }, colors = chipColors())
-                FilterChip(!state.multipleChoice, { state.setMultipleChoice(false) }, { Text(s.typing) }, colors = chipColors())
+                FilterChip(state.multipleChoice, { state.setMultipleChoice(true) }, { Text(s.multipleChoice) }, modifier = Modifier.heightIn(min = ChipHeight), colors = chipColors())
+                FilterChip(!state.multipleChoice, { state.setMultipleChoice(false) }, { Text(s.typing) }, modifier = Modifier.heightIn(min = ChipHeight), colors = chipColors())
             }
             SectionLabel(s.direction)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(state.directionForward, { state.setDirection(true) }, { Text(s.directionForward) }, enabled = state.multipleChoice, colors = chipColors())
-                FilterChip(!state.directionForward, { state.setDirection(false) }, { Text(s.directionReverse) }, colors = chipColors())
+                FilterChip(state.directionForward, { state.setDirection(true) }, { Text(s.directionForward) }, modifier = Modifier.heightIn(min = ChipHeight), enabled = state.multipleChoice, colors = chipColors())
+                FilterChip(!state.directionForward, { state.setDirection(false) }, { Text(s.directionReverse) }, modifier = Modifier.heightIn(min = ChipHeight), colors = chipColors())
             }
             DropdownSelector(
                 label = s.filterLabel,
@@ -1038,11 +1065,11 @@ private fun StudyOptions(state: WebAppState) {
             SectionLabel(s.questionCount)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 20, 50, 100_000).forEach { count ->
-                    FilterChip(state.quizCount == count, { state.setQuizCount(count) }, { Text(if (count == 100_000) s.allQuestions else "$count") }, colors = chipColors())
+                    FilterChip(state.quizCount == count, { state.setQuizCount(count) }, { Text(if (count == 100_000) s.allQuestions else "$count") }, modifier = Modifier.heightIn(min = ChipHeight), colors = chipColors())
                 }
             }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                Modifier.fillMaxWidth().heightIn(min = ListRowHeight)
                     .clip(MaterialTheme.shapes.small)
                     .toggleable(value = state.useRange, role = Role.Checkbox) {
                         state.setUseRange(it)
@@ -1054,7 +1081,7 @@ private fun StudyOptions(state: WebAppState) {
                     onCheckedChange = null,
                     modifier = Modifier.semantics { contentDescription = s.useRange },
                 )
-                Text(s.useRange, fontSize = 14.sp)
+                Text(s.useRange, style = MaterialTheme.typography.bodyMedium)
             }
             SectionLabel(s.timeLimit)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1063,12 +1090,13 @@ private fun StudyOptions(state: WebAppState) {
                         state.timeLimitSeconds == limit,
                         { state.setTimeLimitSeconds(limit) },
                         { Text(if (limit == 0) s.noLimit else s.seconds(limit)) },
+                        modifier = Modifier.heightIn(min = ChipHeight),
                         colors = chipColors(),
                     )
                 }
             }
             if (state.useRange) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(state.rangeStart, state::setRangeStart, Modifier.weight(1f).semantics { contentDescription = s.rangeStart }, label = { Text(s.rangeStart) }, singleLine = true)
                     OutlinedTextField(state.rangeEnd, state::setRangeEnd, Modifier.weight(1f).semantics { contentDescription = s.rangeEnd }, label = { Text(s.rangeEnd) }, singleLine = true)
                 }
@@ -1089,7 +1117,7 @@ private fun DropdownSelector(label: String, selected: String, options: List<Pair
                 colors = neutralOutlinedButtonColors(),
             ) {
                 Text(selected, Modifier.weight(1f), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("▼", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("▼", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(
                 expanded,
@@ -1125,21 +1153,21 @@ private fun offlineStatusText(s: UiStrings, status: String?): String {
 private fun StorageCard(state: WebAppState) {
     val s = state.strings
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(3.dp)) {
-            Text(s.storageTitle, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Column(Modifier.padding(CardPadding), Arrangement.spacedBy(4.dp)) {
+            Text(s.storageTitle, style = MaterialTheme.typography.titleSmall)
             Text(
                 when (state.persistentStorage) {
                     true -> s.storagePersistent
                     false -> s.storageNotPersistent
                     null -> s.storageChecking
                 },
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LaunchedEffect(Unit) { state.refreshOfflineStatus() }
             Text(
                 offlineStatusText(s, state.offlineStatus),
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1151,14 +1179,14 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
     val s = state.strings
     AlertDialog(
         onDismissRequest = dismiss,
-        confirmButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.close) } },
+        confirmButton = { TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.close) } },
         title = { Text(s.settingsTitle) },
         text = {
             Column(
                 Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                Arrangement.spacedBy(10.dp),
+                Arrangement.spacedBy(12.dp),
             ) {
-                Text(s.theme, fontSize = 14.sp)
+                Text(s.theme, style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         ThemeMode.SYSTEM to s.themeSystem,
@@ -1168,17 +1196,19 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                         FilterChip(
                             selected = state.themeMode == mode,
                             onClick = { state.setThemeMode(mode) },
+                            modifier = Modifier.heightIn(min = ChipHeight),
                             label = { Text(label) },
                             colors = chipColors(),
                         )
                     }
                 }
-                Text(s.uiLanguageLabel, fontSize = 14.sp)
+                Text(s.uiLanguageLabel, style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UiLanguage.entries.forEach { language ->
                         FilterChip(
                             selected = state.uiLanguage == language,
                             onClick = { state.setUiLanguage(language) },
+                            modifier = Modifier.heightIn(min = ChipHeight),
                             label = { Text(language.nativeName) },
                             colors = chipColors(),
                         )
@@ -1186,27 +1216,27 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                 }
                 SettingSwitch(s.evenLayout, state.evenStudyLayout, state::setEvenStudyLayout, s)
                 SettingSwitch(s.tts, state.ttsEnabled, state::setTtsEnabled, s)
-                Text(s.textSize((state.textScale * 100).toInt()), fontSize = 14.sp)
+                Text(s.textSize((state.textScale * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
                 Slider(state.textScale, state::setTextScale, Modifier.semantics { contentDescription = s.textSize((state.textScale * 100).toInt()) }, valueRange = 0.8f..1.4f, steps = 2)
-                Text(s.ttsVolume((state.ttsVolume * 100).toInt()), fontSize = 14.sp)
+                Text(s.ttsVolume((state.ttsVolume * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
                 Slider(state.ttsVolume.toFloat(), { state.setTtsVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.ttsVolume((state.ttsVolume * 100).toInt()) })
                 LaunchedEffect(Unit) { state.refreshSpeechInfo() }
-                Text(s.speechDiagnostics, fontSize = 14.sp)
+                Text(s.speechDiagnostics, style = MaterialTheme.typography.bodyMedium)
                 if (state.speechInfoText.isNotBlank()) {
-                    Text(state.speechInfoText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(state.speechInfoText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { state.testSpeech() }, colors = neutralOutlinedButtonColors()) { Text(s.speechTest) }
-                    OutlinedButton(onClick = { state.refreshSpeechInfo() }, colors = neutralOutlinedButtonColors()) { Text(s.speechRefresh) }
+                    OutlinedButton(onClick = { state.testSpeech() }, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralOutlinedButtonColors()) { Text(s.speechTest) }
+                    OutlinedButton(onClick = { state.refreshSpeechInfo() }, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralOutlinedButtonColors()) { Text(s.speechRefresh) }
                 }
-                Text(s.soundVolume((state.soundVolume * 100).toInt()), fontSize = 14.sp)
+                Text(s.soundVolume((state.soundVolume * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
                 Slider(
                     state.soundVolume.toFloat(),
                     { state.setSoundVolume(it.toDouble()) },
                     Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) },
                     onValueChangeFinished = { state.previewSound() },
                 )
-                Text(s.bundledWordbooks, fontSize = 14.sp)
+                Text(s.bundledWordbooks, style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(
                     onClick = {
                         dismiss()
@@ -1228,9 +1258,9 @@ private fun CsvImportDialog(state: WebAppState, pending: PendingCsvImport) {
     AlertDialog(
         onDismissRequest = state::cancelCsvImport,
         confirmButton = {
-            TextButton(onClick = { state.confirmCsvImport(name, language) }, enabled = name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.add) }
+            TextButton(onClick = { state.confirmCsvImport(name, language) }, modifier = Modifier.heightIn(min = ControlHeight), enabled = name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.add) }
         },
-        dismissButton = { TextButton(onClick = state::cancelCsvImport, colors = neutralTextButtonColors()) { Text(s.cancel) } },
+        dismissButton = { TextButton(onClick = state::cancelCsvImport, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.cancel) } },
         title = { Text(s.csvImportTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1250,16 +1280,16 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = {
-            TextButton(onClick = { state.combineGroups(selected.toList(), name, language); dismiss() }, enabled = selected.size >= 2 && name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.combine) }
+            TextButton(onClick = { state.combineGroups(selected.toList(), name, language); dismiss() }, modifier = Modifier.heightIn(min = ControlHeight), enabled = selected.size >= 2 && name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.combine) }
         },
-        dismissButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.cancel) } },
+        dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.cancel) } },
         title = { Text(s.combineTitle) },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-                Text(s.combineInstruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                Text(s.combineInstruction, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.visibleGroups.forEach { group ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        Modifier.fillMaxWidth().heightIn(min = ListRowHeight)
                             .clip(MaterialTheme.shapes.small)
                             .toggleable(value = group.id in selected, role = Role.Checkbox) { checked ->
                                 selected = if (checked) selected + group.id else selected - group.id
@@ -1271,7 +1301,7 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
                             onCheckedChange = null,
                             modifier = Modifier.semantics { contentDescription = s.selectGroup(group.name) },
                         )
-                        Text(group.name, Modifier.weight(1f), fontSize = 14.sp)
+                        Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 OutlinedTextField(name, { name = it.take(200) }, Modifier.fillMaxWidth().semantics { contentDescription = s.newWordbookName }, label = { Text(s.newWordbookName) }, singleLine = true)
@@ -1284,14 +1314,14 @@ private fun CombineDialog(state: WebAppState, dismiss: () -> Unit) {
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, s: UiStrings) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        Modifier.fillMaxWidth().heightIn(min = ListRowHeight)
             .clip(MaterialTheme.shapes.small)
             .toggleable(value = checked, role = Role.Switch) { onChange(it) }
             .padding(horizontal = 4.dp),
         Arrangement.SpaceBetween,
         Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
             onCheckedChange = null,
@@ -1310,8 +1340,8 @@ private fun GroupEditDialog(state: WebAppState, group: StudyGroupRecord, dismiss
     var language by remember(group.id) { mutableStateOf(group.language) }
     AlertDialog(
         onDismissRequest = dismiss,
-        confirmButton = { TextButton(onClick = { state.renameGroup(name, language); dismiss() }, enabled = name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.save) } },
-        dismissButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.cancel) } },
+        confirmButton = { TextButton(onClick = { state.renameGroup(name, language); dismiss() }, modifier = Modifier.heightIn(min = ControlHeight), enabled = name.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.save) } },
+        dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.cancel) } },
         title = { Text(s.groupEditTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1327,8 +1357,8 @@ private fun ConfirmDialog(state: WebAppState, title: String, message: String, co
     val s = state.strings
     AlertDialog(
         onDismissRequest = dismiss,
-        confirmButton = { TextButton(onClick = confirm, colors = neutralTextButtonColors()) { Text(s.execute, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.cancel) } },
+        confirmButton = { TextButton(onClick = confirm, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.execute, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.cancel) } },
         title = { Text(title) },
         text = { Text(message) },
     )
@@ -1342,7 +1372,7 @@ private fun WordEditor(state: WebAppState) {
         Column(Modifier.widthIn(max = WordsMaxWidth).fillMaxWidth().fillMaxHeight()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 12.dp),
-                Arrangement.spacedBy(10.dp),
+                Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
                 OutlinedButton(
@@ -1352,19 +1382,19 @@ private fun WordEditor(state: WebAppState) {
                 ) { Text(s.back) }
                 Column(Modifier.weight(1f)) {
                     Text(state.selectedGroup?.name.orEmpty(), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.wordsCount(state.words.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.wordsCount(state.words.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.words, key = { it.id }) { word ->
                     OutlinedCard(Modifier.fillMaxWidth().clickable { editing = word }) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                             Arrangement.spacedBy(12.dp),
                             Alignment.CenterVertically,
                         ) {
@@ -1372,14 +1402,14 @@ private fun WordEditor(state: WebAppState) {
                                 word.term,
                                 Modifier.weight(1f),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 word.meaning,
                                 Modifier.weight(1.2f),
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
@@ -1387,7 +1417,7 @@ private fun WordEditor(state: WebAppState) {
                             if (word.tag.isNotBlank()) {
                                 Text(
                                     word.tag,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1395,10 +1425,10 @@ private fun WordEditor(state: WebAppState) {
                                         .widthIn(max = 84.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
-                            Text(s.edit, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(s.edit, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -1416,7 +1446,7 @@ private fun MistakesScreen(state: WebAppState) {
         Column(Modifier.widthIn(max = WordsMaxWidth).fillMaxWidth().fillMaxHeight()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 12.dp),
-                Arrangement.spacedBy(10.dp),
+                Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
                 OutlinedButton(
@@ -1428,7 +1458,7 @@ private fun MistakesScreen(state: WebAppState) {
                     Text(s.mistakesTitle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${state.selectedGroup?.name.orEmpty()}・${s.wordsCount(mistakes.size)}",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1438,7 +1468,7 @@ private fun MistakesScreen(state: WebAppState) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
                 "${s.mistakesNote} ${s.mistakesTapNote}",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = PageGutter, vertical = 10.dp),
             )
@@ -1461,7 +1491,7 @@ private fun MistakesScreen(state: WebAppState) {
                     Modifier.weight(1f).fillMaxWidth(),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = PageGutter, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(mistakes, key = { _, word -> word.id }) { index, word ->
                         val playing = state.mistakesPlaylistActive && index == state.mistakesPlayingIndex
@@ -1488,22 +1518,22 @@ private fun MistakesScreen(state: WebAppState) {
                             },
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                                Arrangement.spacedBy(3.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                Arrangement.spacedBy(4.dp),
                             ) {
                                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                                     Text(
                                         word.term,
                                         Modifier.weight(1f),
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         word.meaning,
                                         Modifier.weight(1.2f),
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis,
@@ -1511,7 +1541,7 @@ private fun MistakesScreen(state: WebAppState) {
                                     if (word.tag.isNotBlank()) {
                                         Text(
                                             word.tag,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -1519,13 +1549,13 @@ private fun MistakesScreen(state: WebAppState) {
                                                 .widthIn(max = 84.dp)
                                                 .clip(RoundedCornerShape(999.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
                                 Text(
                                     "${s.studiedTimes(word.studyCount)}・${s.lastWrongAt(formatDateTime(word.lastStudiedAt.toDouble(), state.uiLanguage.localeTag))}",
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -1542,12 +1572,12 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
     val s = state.strings
     Column(
         Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 4.dp),
-        Arrangement.spacedBy(6.dp),
+        Arrangement.spacedBy(8.dp),
     ) {
         if (!state.mistakesPlaylistActive) {
             Button(
                 onClick = { state.startMistakesPlaylist() },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(ControlHeight),
             ) { Text("▶ ${s.listenAll}") }
         } else {
             // Four labelled buttons clip on narrow phones (and in long
@@ -1558,7 +1588,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                 fun Previous(modifier: Modifier) {
                     OutlinedButton(
                         onClick = state::previousMistake,
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.height(ControlHeight),
                         colors = neutralOutlinedButtonColors(),
                     ) { Text("⏮ ${s.previousWord}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
@@ -1566,7 +1596,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                 fun PauseResume(modifier: Modifier) {
                     Button(
                         onClick = state::toggleMistakesPlaylistPause,
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.height(ControlHeight),
                     ) {
                         Text(
                             if (state.mistakesPlaylistPaused) "▶ ${s.resumePlayback}" else "⏸ ${s.pausePlayback}",
@@ -1579,7 +1609,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                 fun Next(modifier: Modifier) {
                     OutlinedButton(
                         onClick = state::nextMistake,
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.height(ControlHeight),
                         colors = neutralOutlinedButtonColors(),
                     ) { Text("${s.nextWord} ⏭", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
@@ -1587,7 +1617,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
                 fun Stop(modifier: Modifier) {
                     OutlinedButton(
                         onClick = state::stopMistakesPlaylist,
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.height(ControlHeight),
                         colors = neutralOutlinedButtonColors(),
                     ) { Text("⏹ ${s.stop}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
@@ -1613,7 +1643,7 @@ private fun MistakesPlaybackControls(state: WebAppState, total: Int) {
             }
             Text(
                 "${(state.mistakesPlayingIndex + 1).coerceAtLeast(1)} / $total",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1629,11 +1659,11 @@ private fun WordEditDialog(state: WebAppState, word: WordRecord, dismiss: () -> 
     var pronunciation by remember(word.id) { mutableStateOf(word.pronunciation) }
     AlertDialog(
         onDismissRequest = dismiss,
-        confirmButton = { TextButton(onClick = { save(word.copy(term = term.trim(), meaning = meaning.trim(), tag = tag.trim(), pronunciation = pronunciation.trim())) }, enabled = term.isNotBlank() && meaning.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.save) } },
-        dismissButton = { TextButton(onClick = dismiss, colors = neutralTextButtonColors()) { Text(s.cancel) } },
+        confirmButton = { TextButton(onClick = { save(word.copy(term = term.trim(), meaning = meaning.trim(), tag = tag.trim(), pronunciation = pronunciation.trim())) }, modifier = Modifier.heightIn(min = ControlHeight), enabled = term.isNotBlank() && meaning.isNotBlank(), colors = neutralTextButtonColors()) { Text(s.save) } },
+        dismissButton = { TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = ControlHeight), colors = neutralTextButtonColors()) { Text(s.cancel) } },
         title = { Text(s.wordEditTitle) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(term, { term = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.term }, label = { Text(s.term) })
                 OutlinedTextField(meaning, { meaning = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.meaning }, label = { Text(s.meaning) })
                 OutlinedTextField(tag, { tag = it }, Modifier.fillMaxWidth().semantics { contentDescription = s.tag }, label = { Text(s.tag) }, supportingText = { Text(s.tagHint) })
@@ -1797,8 +1827,8 @@ private fun StudyScreen(state: WebAppState) {
                     Arrangement.SpaceBetween,
                     Alignment.CenterVertically,
                 ) {
-                    Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(s.scoreLabel(state.score), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary)
+                    Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    Text(s.scoreLabel(state.score), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     TextButton(
                         onClick = state::stopStudy,
                         modifier = Modifier.height(headerHeight),
@@ -1853,7 +1883,8 @@ private fun StudyScreen(state: WebAppState) {
                         Spacer(Modifier.width(10.dp))
                         Text(
                             timerText,
-                            fontSize = if (urgent) 15.sp else 13.sp,
+                            fontSize = if (urgent) 16.sp else 14.sp,
+                            lineHeight = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = timerColor,
                             modifier = if (urgent) {
@@ -1867,7 +1898,7 @@ private fun StudyScreen(state: WebAppState) {
                     }
                 }
                 if (wide) {
-                    Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
                         QuestionCard(
                             state,
                             question.questionText,
@@ -1974,7 +2005,7 @@ private fun QuestionCard(
             Modifier.fillMaxWidth()
                 .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .heightIn(min = if (compact) 64.dp else 96.dp)
-                .padding(horizontal = 16.dp, vertical = if (minimal) 4.dp else if (compact) 8.dp else 14.dp),
+                .padding(horizontal = 16.dp, vertical = if (minimal) 4.dp else if (compact) 8.dp else 16.dp),
             Arrangement.Center,
             Alignment.CenterHorizontally,
         ) {
@@ -1983,12 +2014,12 @@ private fun QuestionCard(
             if (tag.isNotBlank() && !minimal) {
                 Text(
                     tag,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.height(6.dp))
             }
@@ -2000,7 +2031,7 @@ private fun QuestionCard(
                 // On short windows the card height is fixed, so the
                 // text scale must not push the question out of it.
                 minimal -> (24f / state.textScale.coerceAtLeast(1f)).toInt()
-                compact -> 26
+                compact -> 28
                 else -> 32
             }
             Text(
@@ -2012,7 +2043,7 @@ private fun QuestionCard(
             )
             if (!minimal) {
                 Spacer(Modifier.height(6.dp))
-                Text(s.tapToSpeak, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(s.tapToSpeak, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -2110,25 +2141,26 @@ private fun AnswerArea(
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
-                    Arrangement.spacedBy(2.dp),
+                        .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+                    Arrangement.spacedBy(4.dp),
                     Alignment.CenterHorizontally,
                 ) {
                     Text(
                         if (state.correct) s.correctMark else s.incorrectMark,
                         fontSize = if (compact) 14.sp else 16.sp,
+                        lineHeight = if (compact) 20.sp else 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (state.correct) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                     )
                     Text(
                         s.yourAnswer(state.answer),
-                        fontSize = if (compact) 12.sp else 13.sp,
+                        fontSize = if (compact) 12.sp else 14.sp,
                         lineHeight = if (compact) 15.sp else 17.sp,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         s.correctAnswer(question.correctAnswer),
-                        fontSize = if (compact) 12.sp else 13.sp,
+                        fontSize = if (compact) 12.sp else 14.sp,
                         lineHeight = if (compact) 15.sp else 17.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -2167,14 +2199,14 @@ private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: Stri
                 shape,
             )
             .clickable(enabled = !state.checked) { state.submitAnswer(choice) }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         val choiceFont = when {
             choice.length > 40 -> 12
-            choice.length > 24 -> 13
-            choice.length > 14 -> 14
-            else -> 15
+            choice.length > 24 -> 14
+            choice.length > 14 -> 15
+            else -> 16
         }
         Text(
             choice,
@@ -2198,7 +2230,7 @@ private fun NextQuestionButton(
         Modifier.fillMaxWidth().height(height),
         shape = MaterialTheme.shapes.medium,
     ) {
-        Text(s.next, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(s.next, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -2213,12 +2245,12 @@ private fun SummaryScreen(state: WebAppState) {
                 .heightIn(max = availableHeight),
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(DialogPadding),
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterHorizontally,
             ) {
-                Text(s.summaryTitle, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${state.score} / ${state.questions.size}", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
+                Text(s.summaryTitle, style = MaterialTheme.typography.headlineLarge)
+                Text("${state.score} / ${state.questions.size}", style = MaterialTheme.typography.displayLarge)
                 Text(
                     s.accuracy(state.score * 100 / state.questions.size.coerceAtLeast(1)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
