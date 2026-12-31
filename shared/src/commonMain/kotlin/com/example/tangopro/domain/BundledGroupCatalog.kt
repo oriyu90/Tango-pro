@@ -29,9 +29,9 @@ data class BundledGroupSpec(
 
 // Standard wordbook naming rule (2026-12-27, English revised
 // 2027-01-01):
-// - English: level-based, "Lv.<n>英単熟語" (the combined
-//   word/phrase books; stage names such as 中学入門 were dropped
-//   on 2027-01-01 and kept in legacyNames).
+// - English: level-based, "Lv.<n><stage>英単熟語" (the combined
+//   word/phrase books; on 2027-01-01 only 英 was inserted before
+//   単熟語, stage names unchanged, old names in legacyNames).
 // - Other languages: "<language name><stage>単語" where stage is one of
 //   入門 / 初級 / 中級 / 上級 / 発展 (e.g. フランス語入門単語).
 // Renaming a book requires keeping the old name in legacyNames.
@@ -44,15 +44,15 @@ data class BundledGroupSpec(
 object BundledGroupCatalog {
     val all = listOf(
         BundledGroupSpec("basic_chinese", "basic_chinese_words.csv", "中国語入門単語", "zh", listOf("中国語基本単語")),
-        BundledGroupSpec("v3_en_lv1_junior_intro", "en_v3_lv1_junior_intro.csv", "Lv.1英単熟語", "en", listOf("Lv.1中学入門単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv2_junior_beginner", "en_v3_lv2_junior_beginner.csv", "Lv.2英単熟語", "en", listOf("Lv.2中学初級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv3_junior_intermediate", "en_v3_lv3_junior_intermediate.csv", "Lv.3英単熟語", "en", listOf("Lv.3中学中級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv4_junior_advanced", "en_v3_lv4_junior_advanced.csv", "Lv.4英単熟語", "en", listOf("Lv.4中学上級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv5_high_intro", "en_v3_lv5_high_intro.csv", "Lv.5英単熟語", "en", listOf("Lv.5高校入門単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv6_high_beginner", "en_v3_lv6_high_beginner.csv", "Lv.6英単熟語", "en", listOf("Lv.6高校初級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv7_high_intermediate", "en_v3_lv7_high_intermediate.csv", "Lv.7英単熟語", "en", listOf("Lv.7高校中級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv8_high_advanced", "en_v3_lv8_high_advanced.csv", "Lv.8英単熟語", "en", listOf("Lv.8高校上級単熟語"), renameImported = true),
-        BundledGroupSpec("v3_en_lv9_expert", "en_v3_lv9_expert.csv", "Lv.9英単熟語", "en", listOf("Lv.9発展単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv1_junior_intro", "en_v3_lv1_junior_intro.csv", "Lv.1中学入門英単熟語", "en", listOf("Lv.1中学入門単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv2_junior_beginner", "en_v3_lv2_junior_beginner.csv", "Lv.2中学初級英単熟語", "en", listOf("Lv.2中学初級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv3_junior_intermediate", "en_v3_lv3_junior_intermediate.csv", "Lv.3中学中級英単熟語", "en", listOf("Lv.3中学中級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv4_junior_advanced", "en_v3_lv4_junior_advanced.csv", "Lv.4中学上級英単熟語", "en", listOf("Lv.4中学上級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv5_high_intro", "en_v3_lv5_high_intro.csv", "Lv.5高校入門英単熟語", "en", listOf("Lv.5高校入門単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv6_high_beginner", "en_v3_lv6_high_beginner.csv", "Lv.6高校初級英単熟語", "en", listOf("Lv.6高校初級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv7_high_intermediate", "en_v3_lv7_high_intermediate.csv", "Lv.7高校中級英単熟語", "en", listOf("Lv.7高校中級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv8_high_advanced", "en_v3_lv8_high_advanced.csv", "Lv.8高校上級英単熟語", "en", listOf("Lv.8高校上級単熟語"), renameImported = true),
+        BundledGroupSpec("v3_en_lv9_expert", "en_v3_lv9_expert.csv", "Lv.9発展英単熟語", "en", listOf("Lv.9発展単熟語"), renameImported = true),
         BundledGroupSpec("v2_lv1_intro_words", "lv1_intro_words.csv", "Lv.1中学入門英単語（旧）", "en", listOf("Lv.1中学入門英単語"), isLegacy = true),
         BundledGroupSpec("v2_lv1_intro_phrases", "lv1_intro_phrases.csv", "Lv.1中学入門英熟語（旧）", "en", listOf("Lv.1中学入門英熟語"), isLegacy = true),
         BundledGroupSpec("v2_lv2_junior_beginner_words", "lv2_junior_beginner_words.csv", "Lv.2中学初級英単語（旧）", "en", listOf("Lv.2中学初級英単語"), isLegacy = true),

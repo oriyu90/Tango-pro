@@ -181,15 +181,15 @@ CSVの公開仕様は [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) を参照する�
 | 安定ID | 物理ファイル名 | 表示名 |
 | --- | --- | --- |
 | basic_chinese | basic_chinese_words.csv | 中国語入門単語 |
-| v3_en_lv1_junior_intro | en_v3_lv1_junior_intro.csv | Lv.1英単熟語 |
-| v3_en_lv2_junior_beginner | en_v3_lv2_junior_beginner.csv | Lv.2英単熟語 |
-| v3_en_lv3_junior_intermediate | en_v3_lv3_junior_intermediate.csv | Lv.3英単熟語 |
-| v3_en_lv4_junior_advanced | en_v3_lv4_junior_advanced.csv | Lv.4英単熟語 |
-| v3_en_lv5_high_intro | en_v3_lv5_high_intro.csv | Lv.5英単熟語 |
-| v3_en_lv6_high_beginner | en_v3_lv6_high_beginner.csv | Lv.6英単熟語 |
-| v3_en_lv7_high_intermediate | en_v3_lv7_high_intermediate.csv | Lv.7英単熟語 |
-| v3_en_lv8_high_advanced | en_v3_lv8_high_advanced.csv | Lv.8英単熟語 |
-| v3_en_lv9_expert | en_v3_lv9_expert.csv | Lv.9英単熟語 |
+| v3_en_lv1_junior_intro | en_v3_lv1_junior_intro.csv | Lv.1中学入門英単熟語 |
+| v3_en_lv2_junior_beginner | en_v3_lv2_junior_beginner.csv | Lv.2中学初級英単熟語 |
+| v3_en_lv3_junior_intermediate | en_v3_lv3_junior_intermediate.csv | Lv.3中学中級英単熟語 |
+| v3_en_lv4_junior_advanced | en_v3_lv4_junior_advanced.csv | Lv.4中学上級英単熟語 |
+| v3_en_lv5_high_intro | en_v3_lv5_high_intro.csv | Lv.5高校入門英単熟語 |
+| v3_en_lv6_high_beginner | en_v3_lv6_high_beginner.csv | Lv.6高校初級英単熟語 |
+| v3_en_lv7_high_intermediate | en_v3_lv7_high_intermediate.csv | Lv.7高校中級英単熟語 |
+| v3_en_lv8_high_advanced | en_v3_lv8_high_advanced.csv | Lv.8高校上級英単熟語 |
+| v3_en_lv9_expert | en_v3_lv9_expert.csv | Lv.9発展英単熟語 |
 | v2_lv1_intro_words | lv1_intro_words.csv | Lv.1中学入門英単語（旧） |
 | v2_lv1_intro_phrases | lv1_intro_phrases.csv | Lv.1中学入門英熟語（旧） |
 | v2_lv2_junior_beginner_words | lv2_junior_beginner_words.csv | Lv.2中学初級英単語（旧） |
@@ -219,7 +219,7 @@ CSVの公開仕様は [docs/CSV_FORMAT.md](docs/CSV_FORMAT.md) を参照する�
 
 2026-12-31に英語標準単語帳を入れ替えた（Web版）。従来のLv.1〜8英単語・英熟語16冊（`v2_*`）は表示名末尾に「（旧）」を付けた `isLegacy` 冊としてcatalogに残し、新規ユーザーには提示・投入しない。代わりに単熟語9冊（当時の中学入門〜高校上級＋発展）（`v3_en_*`、各1,000語・発展303語）を新規提示する。既存ユーザーには未判定の新規9冊があるためセットアップ画面が1回表示され、新規冊の表示（チェック）と旧冊の非表示（チェックを外す）をその場で選べる。旧冊は削除せず、非表示でも単語帳と学習履歴を保持し、管理画面で再表示できる。投入済み旧冊は「（旧）」付き名へ改名する（判定マーカーのgroupIdで特定できる冊は起動時、それ以外で旧名完全一致の冊はセットアップ／管理画面でのユーザー操作時）。自作単語帳は原則不干渉だが、旧標準名と完全一致する冊は旧冊として扱われる。Android / macOSのcatalogと投入挙動は今回変更しない（新CSV資産自体は共通assetsに置くため次回リリース時に揃えるか判断する）。OPFS保存先・DBスキーマ・CSV/ZIP形式は変更しない。
 
-2027-01-01に英語単熟語9冊の表示名を「Lv.<n><段階>単熟語」（中学入門〜高校上級・発展）から「Lv.<n>英単熟語」へ変更した（Web版）。旧名はcatalogの `legacyNames` に保持し、投入済み冊は判定マーカーのgroupIdで特定できる場合に起動時に新名へ改名する（学習履歴保持）。自作単語帳は改名せず、ユーザーが自分で改名した投入済み冊もそのままにする。旧英単語・英熟語16冊（「（旧）」付き）の扱いは変えない。Android / macOSのcatalogは今回も変更しない。
+2027-01-01に英語単熟語9冊の表示名へ「英」を入れた（Web版）。「Lv.<n><段階>単熟語」から「Lv.<n><段階>英単熟語」への変更で、段階名（中学入門〜高校上級・発展）とレベル表記はそのまま。旧名はcatalogの `legacyNames` に保持し、投入済み冊は判定マーカーのgroupIdで特定できる場合に起動時に新名へ改名する（学習履歴保持）。自作単語帳は改名せず、ユーザーが自分で改名した投入済み冊もそのままにする。旧英単語・英熟語16冊（「（旧）」付き）の扱いは変えない。Android / macOSのcatalogは今回も変更しない。
 
 Web版の設定「標準単語帳を管理」では、表示する標準単語帳を選べる（2026-12-27）。チェックが表示中を意味し、投入済みの冊はチェックを外すと非表示になる。非表示は削除ではなく、単語帳と学習履歴は保持され、サイドバーと結合ダイアログの一覧から外れるだけであり、チェックを入れ直せば履歴そのままで再表示される。未投入の冊はチェックで投入＋表示になる。表示状態は `app_meta` の `hidden.<安定ID>`（対象groupId）で持ち、DBスキーマは変更しない。非表示の冊は判定マーカー済みのためセットアップで再提示・再投入されない。同名の自作単語帳がある標準冊は自作優先で管理対象外とし、自作単語帳自体も表示切り替えの対象にしない。投入時に判定マーカーへgroupIdを記録するため、改名した投入済み冊も同一の標準冊として判定する。
 

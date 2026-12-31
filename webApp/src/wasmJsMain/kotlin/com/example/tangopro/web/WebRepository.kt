@@ -50,7 +50,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
     // user book is untouched) still carrying a legacyName is
     // renamed to the current display name. Covers the 2026-12-31
     // legacy English books ("<old name>（旧）") and the 2027-01-01
-    // English rename to "Lv.<n>英単熟語". History is kept; a book
+    // English rename to "Lv.<n><stage>英単熟語". History is kept;
     // the user renamed themselves is left alone.
     suspend fun renameLegacyBundledGroups() {
         val groups = dao.getGroups()

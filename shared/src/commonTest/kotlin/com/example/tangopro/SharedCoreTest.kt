@@ -93,13 +93,14 @@ class SharedCoreTest {
         assertTrue(english.filter { it.isLegacy }.all { it.legacyNames.size == 1 })
         assertEquals(
             listOf(
-                "Lv.1英単熟語", "Lv.2英単熟語", "Lv.3英単熟語",
-                "Lv.4英単熟語", "Lv.5英単熟語", "Lv.6英単熟語",
-                "Lv.7英単熟語", "Lv.8英単熟語", "Lv.9英単熟語",
+                "Lv.1中学入門英単熟語", "Lv.2中学初級英単熟語", "Lv.3中学中級英単熟語",
+                "Lv.4中学上級英単熟語", "Lv.5高校入門英単熟語", "Lv.6高校初級英単熟語",
+                "Lv.7高校中級英単熟語", "Lv.8高校上級英単熟語", "Lv.9発展英単熟語",
             ),
             english.filter { !it.isLegacy }.map { it.displayName },
         )
-        // 2027-01-01 rename: old stage names stay in legacyNames so
+        // 2027-01-01 rename (英 inserted only): old names stay in
+        // legacyNames so
         // already-imported books are recognised and renamed.
         assertEquals(
             listOf(
