@@ -1681,10 +1681,9 @@ private fun StudyScreen(state: WebAppState) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
-        // Side-by-side only when there is height to spare; short
-        // landscape windows use the stacked layout with two-column
-        // choices instead, so everything still fits one screen.
-        val wide = maxWidth >= 900.dp && maxWidth > maxHeight && maxHeight >= 520.dp
+        // Side-by-side in landscape: a short wide window fits far
+        // better with the card beside the answers than stacked.
+        val wide = maxWidth >= 640.dp && maxWidth > maxHeight * 1.2f
         val compactHeight = maxHeight < 560.dp
         val edgePadding = if (phone) PageGutterCompact else PageGutter
         // The body is distributed by weight (question card and answer
@@ -1708,6 +1707,77 @@ private fun StudyScreen(state: WebAppState) {
         val timerHeight = 22.dp
         val nextHeight = if (compactHeight) ControlHeight else PrimaryControlHeight
         val twoColumns = !phone || (compactHeight && maxWidth >= 560.dp)
+        // Explicit height allocation. Weight alone squeezed choices
+        // below the 48dp tap floor on short windows (verified by
+        // screenshot), so the card/choice heights are computed from
+        // the exact chrome heights: minimums first, then the extra
+        // height is shared between card and choices up to caps, and
+        // only a small remainder is left for SpaceBetween to spread.
+        val chromeHeight = verticalPadding * 2 + headerHeight + progressHeight +
+            timerHeight + (if (state.checked) nextHeight else 0.dp) +
+            chromeGap * (if (state.checked) 4 else 3)
+        val bodyHeight = (maxHeight - chromeHeight).coerceAtLeast(0.dp)
+        val choiceRows = if (wide || twoColumns) 2 else question.choices.size.coerceAtLeast(1)
+        val resultReserve = when {
+            !state.checked -> 0.dp
+            compactHeight -> 72.dp
+            else -> 80.dp
+        }
+        val answerGapTotal = chromeGap * (choiceRows + if (state.checked) 0 else 1)
+        val cardMinHeight = if (compactHeight) 56.dp else 96.dp
+        val cardMaxHeight = when {
+            maxHeight > 900.dp -> 380.dp
+            state.checked -> 300.dp
+            else -> 360.dp
+        }
+        val choiceCap = when {
+            wide -> 160.dp
+            maxHeight > 900.dp -> 150.dp
+            twoColumns -> 120.dp
+            else -> 104.dp
+        }
+        val extraHeight = bodyHeight - chromeGap - cardMinHeight - resultReserve -
+            answerGapTotal - ControlHeight * choiceRows
+        // Only genuinely impossible windows (very short and narrow,
+        // where 48dp choices plus card and result cannot fit) fall
+        // back to scrolling the body; the next button stays pinned.
+        val scrollFallback = !wide && question.isMultipleChoice &&
+            extraHeight < -(cardMinHeight - 52.dp)
+        val cardHeight: androidx.compose.ui.unit.Dp
+        val choiceHeight: androidx.compose.ui.unit.Dp
+        if (extraHeight.value < 0f) {
+            cardHeight = (cardMinHeight + extraHeight).coerceAtLeast(52.dp)
+            choiceHeight = ControlHeight
+        } else {
+            var remaining = extraHeight.value
+            var cardExtra = minOf(remaining * 0.45f, (cardMaxHeight - cardMinHeight).value)
+            remaining -= cardExtra
+            val choiceExtraTotal = minOf(
+                remaining,
+                (choiceCap - ControlHeight).value * choiceRows,
+            )
+            remaining -= choiceExtraTotal
+            val cardExtra2 = minOf(
+                remaining,
+                (cardMaxHeight - cardMinHeight).value - cardExtra,
+            )
+            cardExtra += cardExtra2
+            cardHeight = cardMinHeight + cardExtra.dp
+            choiceHeight = ControlHeight + (choiceExtraTotal / choiceRows).dp
+        }
+        // Typed answers have a fixed-size answer area; give the rest
+        // of the height to the question card instead.
+        val effectiveCardHeight = if (question.isMultipleChoice) {
+            cardHeight
+        } else {
+            val answerContent = if (state.checked) {
+                resultReserve
+            } else {
+                64.dp + chromeGap + PrimaryControlHeight
+            }
+            (bodyHeight - chromeGap - answerContent)
+                .coerceIn(cardMinHeight, cardMaxHeight)
+        }
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = if (wide) StudyWideMaxWidth else StudyMaxWidth)
@@ -1796,6 +1866,7 @@ private fun StudyScreen(state: WebAppState) {
                             question.questionText,
                             question.word.tag,
                             compact = compactHeight,
+                            minimal = compactHeight,
                             fillHeight = true,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
@@ -1806,47 +1877,70 @@ private fun StudyScreen(state: WebAppState) {
                             twoColumns = true,
                             gap = chromeGap,
                             compact = compactHeight,
+                            choiceHeight = choiceHeight,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
                 } else {
                     // Card and answer area share the available height
-                    // by weight: on tall windows both grow, on short
-                    // windows both shrink toward their minimums, and
-                    // any remainder is spread between them by
-                    // SpaceBetween instead of pooling above/below a
-                    // centered fixed-size group.
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        QuestionCard(
-                            state,
-                            question.questionText,
-                            question.word.tag,
-                            compact = state.checked || compactHeight,
-                            fillHeight = true,
-                            modifier = Modifier.fillMaxWidth()
-                                .weight(if (question.isMultipleChoice) 1f else 1.6f, fill = false)
-                                .heightIn(
-                                    min = if (compactHeight) 64.dp else 96.dp,
-                                    max = if (state.checked) 300.dp else 360.dp,
-                                ),
-                        )
-                        Spacer(Modifier.height(chromeGap))
-                        AnswerArea(
-                            state,
-                            typed,
-                            { typed = it },
-                            twoColumns = twoColumns,
-                            gap = chromeGap,
-                            compact = compactHeight,
-                            modifier = Modifier.fillMaxWidth()
-                                .weight(1.35f, fill = false)
-                                .heightIn(max = 620.dp),
-                        )
+                    // (see the allocation above): on tall windows both
+                    // grow, on short windows both shrink toward their
+                    // minimums, and any remainder is spread between
+                    // them instead of pooling above/below a centered
+                    // fixed-size group.
+                    if (scrollFallback) {
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(chromeGap),
+                        ) {
+                            QuestionCard(
+                                state,
+                                question.questionText,
+                                question.word.tag,
+                                compact = true,
+                                minimal = compactHeight,
+                                modifier = Modifier.fillMaxWidth().height(96.dp),
+                            )
+                            AnswerArea(
+                                state,
+                                typed,
+                                { typed = it },
+                                twoColumns = twoColumns,
+                                gap = chromeGap,
+                                compact = compactHeight,
+                                choiceHeight = 56.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            QuestionCard(
+                                state,
+                                question.questionText,
+                                question.word.tag,
+                                compact = state.checked || compactHeight,
+                                minimal = compactHeight,
+                                fillHeight = true,
+                                modifier = Modifier.fillMaxWidth().height(effectiveCardHeight),
+                            )
+                            Spacer(Modifier.height(chromeGap))
+                            AnswerArea(
+                                state,
+                                typed,
+                                { typed = it },
+                                twoColumns = twoColumns,
+                                gap = chromeGap,
+                                compact = compactHeight,
+                                choiceHeight = choiceHeight,
+                                modifier = Modifier.fillMaxWidth()
+                                    .height(bodyHeight - chromeGap - effectiveCardHeight),
+                            )
+                        }
                     }
-                }
                 // Always pinned below the body, in every layout and
                 // aspect ratio, so answering can never push the way
                 // forward off screen or into a scroll area.
@@ -1862,6 +1956,7 @@ private fun QuestionCard(
     text: String,
     tag: String,
     compact: Boolean = false,
+    minimal: Boolean = false,
     fillHeight: Boolean = false,
     modifier: Modifier,
 ) {
@@ -1871,7 +1966,7 @@ private fun QuestionCard(
             Modifier.fillMaxWidth()
                 .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .heightIn(min = if (compact) 64.dp else 96.dp)
-                .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 14.dp),
+                .padding(horizontal = 16.dp, vertical = if (minimal) 4.dp else if (compact) 8.dp else 14.dp),
             Arrangement.Center,
             Alignment.CenterHorizontally,
         ) {
@@ -1892,6 +1987,7 @@ private fun QuestionCard(
             val questionFont = when {
                 text.length > 48 -> 20
                 text.length > 28 -> 24
+                minimal -> 24
                 compact -> 26
                 else -> 32
             }
@@ -1902,8 +1998,10 @@ private fun QuestionCard(
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(s.tapToSpeak, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!minimal) {
+                Spacer(Modifier.height(6.dp))
+                Text(s.tapToSpeak, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -1916,6 +2014,7 @@ private fun AnswerArea(
     twoColumns: Boolean,
     gap: androidx.compose.ui.unit.Dp = 8.dp,
     compact: Boolean = false,
+    choiceHeight: androidx.compose.ui.unit.Dp = 56.dp,
     modifier: Modifier = Modifier,
 ) {
     val s = state.strings
@@ -1925,14 +2024,12 @@ private fun AnswerArea(
     // share of the screen at any aspect ratio instead of sitting as
     // a fixed-size group with dead space around it. The result card
     // keeps its natural height and is always inside this area.
-    Column(modifier.fillMaxHeight(), Arrangement.SpaceBetween) {
+    Column(modifier, Arrangement.SpaceBetween) {
         if (question.isMultipleChoice) {
             if (twoColumns) {
                 question.choices.chunked(2).forEach { choices ->
                     Row(
-                        Modifier.fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .heightIn(min = ControlHeight, max = 120.dp),
+                        Modifier.fillMaxWidth().height(choiceHeight),
                         Arrangement.spacedBy(gap),
                     ) {
                         choices.forEach { choice ->
@@ -1953,9 +2050,7 @@ private fun AnswerArea(
                         state,
                         choice,
                         question.correctAnswer,
-                        modifier = Modifier.fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .heightIn(min = ControlHeight, max = 104.dp),
+                        modifier = Modifier.fillMaxWidth().height(choiceHeight),
                     )
                     Spacer(Modifier.height(gap))
                 }
