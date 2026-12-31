@@ -2107,26 +2107,26 @@ private fun AnswerArea(
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 8.dp),
+                        .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
                     Arrangement.spacedBy(2.dp),
                     Alignment.CenterHorizontally,
                 ) {
                     Text(
                         if (state.correct) s.correctMark else s.incorrectMark,
-                        fontSize = if (compact) 15.sp else 16.sp,
+                        fontSize = if (compact) 14.sp else 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (state.correct) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                     )
                     Text(
                         s.yourAnswer(state.answer),
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = if (compact) 12.sp else 13.sp,
+                        lineHeight = if (compact) 15.sp else 17.sp,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         s.correctAnswer(question.correctAnswer),
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = if (compact) 12.sp else 13.sp,
+                        lineHeight = if (compact) 15.sp else 17.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
