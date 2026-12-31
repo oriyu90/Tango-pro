@@ -1679,8 +1679,8 @@ private fun StudyScreen(state: WebAppState) {
         val wide = maxWidth >= 900.dp && maxWidth > maxHeight
         val edgePadding = if (phone) PageGutterCompact else PageGutter
         // Fixed chrome heights so the scroll area can be given an exact
-        // minimum height: leftover space is then distributed evenly
-        // instead of pooling as a dead gap above the pinned button,
+        // minimum height: leftover space is then split around the centered
+        // group instead of pooling as a dead gap above the pinned button,
         // and the compact sizes below keep the whole answer screen
         // (question, choices, result, next) on one screen without
         // scrolling at phone and PC sizes. Scrolling remains only as
@@ -1779,6 +1779,7 @@ private fun StudyScreen(state: WebAppState) {
                             state,
                             question.questionText,
                             question.word.tag,
+                            fillHeight = true,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                         Column(
@@ -1786,11 +1787,11 @@ private fun StudyScreen(state: WebAppState) {
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             // Minimum height fills the column so the
-                            // next button sits at the bottom with any
-                            // leftover space spread evenly, not pooled.
+                            // group centers with leftover space split
+                            // above and below, not pooled at the bottom.
                             Column(
                                 Modifier.fillMaxWidth().heightIn(min = bodyMinHeight),
-                                verticalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.Center,
                             ) {
                                 AnswerArea(state, typed, { typed = it }, twoColumns = true)
                                 if (state.checked) {
@@ -1804,9 +1805,10 @@ private fun StudyScreen(state: WebAppState) {
                     // The question card sizes to its content (heightIn minimum,
                     // never a fixed fraction of the window), so long words wrap
                     // instead of being squashed or clipped. The inner column
-                    // is at least as tall as the visible area, so leftover
-                    // space spreads evenly between the card and the choices
-                    // instead of pooling as a gap above the pinned "next"
+                    // is at least as tall as the visible area, so the card
+                    // and choices stay grouped and centered with leftover
+                    // space split above and below instead of pooling as a
+                    // gap above the pinned "next"
                     // button; scrolling is only a fallback when the content
                     // genuinely exceeds one screen.
                     Column(
@@ -1817,7 +1819,12 @@ private fun StudyScreen(state: WebAppState) {
                             verticalArrangement = if (!phone && state.evenStudyLayout) {
                                 Arrangement.SpaceEvenly
                             } else {
-                                Arrangement.SpaceBetween
+                                // Group card and choices together and
+                                // center the group: leftover space is
+                                // split above and below instead of
+                                // opening a dead gap between them or
+                                // pooling above the pinned button.
+                                Arrangement.Center
                             },
                         ) {
                             QuestionCard(
@@ -1844,12 +1851,15 @@ private fun QuestionCard(
     text: String,
     tag: String,
     compact: Boolean = false,
+    fillHeight: Boolean = false,
     modifier: Modifier,
 ) {
     val s = state.strings
     OutlinedCard(modifier.clickable { state.speakCurrent() }) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (compact) 80.dp else 132.dp)
+            Modifier.fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .heightIn(min = if (compact) 80.dp else 132.dp)
                 .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 16.dp),
             Arrangement.Center,
             Alignment.CenterHorizontally,
