@@ -8,7 +8,11 @@ import kotlinx.coroutines.MainScope
 fun main() {
     registerServiceWorker()
     acquireDatabaseLock { acquired ->
-        ComposeViewport {
+        // Mount inside #app, which index.html insets by the CSS safe-area
+        // values, so the iOS standalone status bar / Dynamic Island and
+        // home indicator never cover the top wordbook bar or the bottom
+        // controls. Mounting on <body> would draw under them.
+        ComposeViewport(viewportContainerId = "app") {
             if (acquired) {
                 TangoWebApp(WebAppState(WebRepository.open(), MainScope()))
             } else {

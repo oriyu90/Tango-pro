@@ -79,6 +79,18 @@ for relative in assets:
                 f"Skiko tail-call wrapper survived in {relative}; "
                 "the Safari 27.2 workaround did not apply"
             )
+# iOS standalone (home-screen) draws under the status bar because of
+# viewport-fit=cover + black-translucent; the #app mount container must
+# consume the CSS safe-area insets or the top wordbook bar is hidden
+# under the OS bar and cannot be tapped.
+index_html = (root / "index.html").read_text(encoding="utf-8")
+for needle in ("viewport-fit=cover", 'id="app"', "env(safe-area-inset-top",
+               "env(safe-area-inset-bottom"):
+    if needle not in index_html:
+        raise SystemExit(
+            f"index.html is missing {needle!r}; the iOS standalone "
+            "safe-area offset would be lost"
+        )
 if not (root / "composeResources/com.example.tangopro.web.generated.resources/font/tango_pro_unicode.ttf").is_file():
     raise SystemExit("The multilingual Unicode font resource is missing")
 if not (root / "THIRD_PARTY_LICENSES.txt").is_file():
