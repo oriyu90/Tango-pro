@@ -1941,6 +1941,7 @@ private fun StudyScreen(state: WebAppState) {
                             )
                         }
                     }
+                }
                 // Always pinned below the body, in every layout and
                 // aspect ratio, so answering can never push the way
                 // forward off screen or into a scroll area.
