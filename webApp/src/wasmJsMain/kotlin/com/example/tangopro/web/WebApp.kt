@@ -1978,7 +1978,9 @@ private fun QuestionCard(
             Arrangement.Center,
             Alignment.CenterHorizontally,
         ) {
-            if (tag.isNotBlank()) {
+            // Short windows: the tag and hint give way so the
+            // question itself always fits the fixed card height.
+            if (tag.isNotBlank() && !minimal) {
                 Text(
                     tag,
                     fontSize = 11.sp,
