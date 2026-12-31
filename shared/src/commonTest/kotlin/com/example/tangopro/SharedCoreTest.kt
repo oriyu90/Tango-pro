@@ -111,6 +111,13 @@ class SharedCoreTest {
             english.filter { !it.isLegacy }.map { it.legacyNames.single() },
         )
         assertTrue(english.filter { !it.isLegacy }.all { it.renameImported })
+        // 2027-01-01 content replacement: same ids/names, the nine
+        // English books are contentVersion 2, everything else 1.
+        assertTrue(english.filter { !it.isLegacy }.all { it.contentVersion == 2 })
+        assertTrue(
+            BundledGroupCatalog.all.filter { it.language != "en" || it.isLegacy }
+                .all { it.contentVersion == 1 }
+        )
         val portuguese = BundledGroupCatalog.all.filter { it.language == "pt" }
         assertEquals(
             listOf("ポルトガル語入門単語", "ポルトガル語初級単語", "ポルトガル語中級単語"),

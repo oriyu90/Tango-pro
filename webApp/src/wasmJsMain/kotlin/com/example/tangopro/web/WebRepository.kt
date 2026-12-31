@@ -40,6 +40,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
                 val groupId = importCsv(spec.displayName, spec.language, fetchBundledCsv(spec.assetFileName), appendAtEnd = true)
                 existingNames += spec.displayName
                 dao.putMeta(AppMeta(marker, bundledGroupMarker(groupId)))
+                markContentVersion(spec)
             }
             onProgress(index + 1, BundledGroupCatalog.all.size)
         }
@@ -64,6 +65,85 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
                 names += spec.displayName
             }
         }
+    }
+
+    // Standard-book content replacement (same id and display
+    // name, catalog contentVersion bumped; 2027-01-01 English
+    // books v1 -> v2). Books this app imported (recorded group
+    // id only, so same-name user books and the （旧） legacy books
+    // are never touched) are reconciled to the new CSV contents
+    // on launch: a term that remains keeps its row and study
+    // history, including a term that moved to another book
+    // updated in the same pass; meaning/tag/pronunciation follow
+    // the new CSV; new terms are added unstudied; terms no
+    // longer in the standard contents are removed with the book
+    // contents. All CSVs are fetched before anything is
+    // mutated, and the whole reconciliation is one transaction,
+    // so a failure leaves the previous contents and version
+    // untouched for a retry on the next launch. Books the user
+    // declined or deleted are not re-imported; importing one
+    // later records the current content version directly.
+    // storedVersionOverride exists so tests can simulate a user
+    // who imported the previous contents.
+    suspend fun syncBundledContentUpdates(
+        loadCsv: suspend (String) -> String = ::fetchBundledCsv,
+        storedVersionOverride: Int? = null,
+    ) {
+        val groupIds = dao.getGroups().mapTo(mutableSetOf()) { it.id }
+        val targets = mutableListOf<Pair<com.example.tangopro.domain.BundledGroupSpec, Long>>()
+        for (spec in BundledGroupCatalog.all.filter { !it.isLegacy && it.contentVersion > 1 }) {
+            val stored = storedVersionOverride
+                ?: dao.getMeta(contentVersionKey(spec.id))?.toIntOrNull()
+                ?: 1
+            if (stored >= spec.contentVersion) continue
+            val groupId = bundledMarkerGroupId(dao.getMeta("bundled.${spec.id}"))
+            if (groupId == null || groupId !in groupIds) {
+                markContentVersion(spec)
+            } else {
+                targets += spec to groupId
+            }
+        }
+        if (targets.isEmpty()) return
+        val newRows = targets.associate { (spec, _) -> spec.id to parseCsvRows(loadCsv(spec.assetFileName)) }
+        database.withWriteTransaction {
+            val pool = targets.flatMap { (_, groupId) -> dao.getWords(groupId) }
+            val usedIds = mutableSetOf<Long>()
+            for ((spec, groupId) in targets) {
+                for (row in newRows.getValue(spec.id)) {
+                    val match = pool.firstOrNull {
+                        it.id !in usedIds && it.english == row[0] && it.groupId == groupId
+                    } ?: pool.firstOrNull { it.id !in usedIds && it.english == row[0] }
+                    if (match != null) {
+                        usedIds += match.id
+                        val updated = match.copy(
+                            groupId = groupId,
+                            japanese = row[1],
+                            tag = row[2],
+                            pronunciation = row[3],
+                        )
+                        if (updated != match) dao.updateWord(updated)
+                    } else {
+                        dao.insertWords(
+                            listOf(
+                                WebWord(
+                                    groupId = groupId,
+                                    english = row[0],
+                                    japanese = row[1],
+                                    tag = row[2],
+                                    pronunciation = row[3],
+                                )
+                            )
+                        )
+                    }
+                }
+                markContentVersion(spec)
+            }
+            pool.filter { it.id !in usedIds }.forEach { dao.deleteWord(it.id) }
+        }
+    }
+
+    private suspend fun markContentVersion(spec: com.example.tangopro.domain.BundledGroupSpec) {
+        dao.putMeta(AppMeta(contentVersionKey(spec.id), spec.contentVersion.toString()))
     }
 
     // Record a catalog entry as decided. The marker value is
@@ -192,6 +272,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
                 existingNames += spec.displayName
                 groupIds += groupId
                 dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+                markContentVersion(spec)
             } else {
                 markBundledDecided(spec.id)
             }
@@ -267,6 +348,7 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
                         )
                         groups += WebStudyGroup(groupId, spec.displayName, 0, spec.language, 0)
                         dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+                        markContentVersion(spec)
                     } else {
                         dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(standardGroup.id)))
                     }
@@ -305,18 +387,13 @@ class WebRepository private constructor(private val database: TangoWebDatabase) 
         }
         val groupId = importCsv(spec.displayName, spec.language, loadCsv(spec.assetFileName), appendAtEnd = true)
         dao.putMeta(AppMeta("bundled.${spec.id}", bundledGroupMarker(groupId)))
+        markContentVersion(spec)
         dao.putMeta(AppMeta("hidden.${spec.id}", "0"))
         return true
     }
 
     suspend fun importCsv(name: String, language: String, text: String, appendAtEnd: Boolean = false): Long {
-        val rows = CsvCodec.parse(text, maxRecords = 100_000).mapNotNull { fields ->
-            if (fields.size < 2) return@mapNotNull null
-            val term = fields[0].trim()
-            val meaning = fields[1].trim()
-            if (term.isBlank() || meaning.isBlank()) return@mapNotNull null
-            listOf(term, meaning, fields.getOrElse(2) { "" }.trim(), fields.getOrElse(3) { "" }.trim())
-        }
+        val rows = parseCsvRows(text)
         require(rows.isNotEmpty()) { "no-valid-words" }
         require(name.isNotBlank() && name.length <= 200) { "invalid-wordbook-name" }
         val normalizedLanguage = StudyLanguage.normalize(language)
@@ -471,6 +548,17 @@ data class SetupInfo(
     val isReturningSetup: Boolean
         get() = setupCompleted || hasBundledMarker || (hasGroups && !setupStarted)
 }
+
+private fun parseCsvRows(text: String): List<List<String>> =
+    CsvCodec.parse(text, maxRecords = 100_000).mapNotNull { fields ->
+        if (fields.size < 2) return@mapNotNull null
+        val term = fields[0].trim()
+        val meaning = fields[1].trim()
+        if (term.isBlank() || meaning.isBlank()) return@mapNotNull null
+        listOf(term, meaning, fields.getOrElse(2) { "" }.trim(), fields.getOrElse(3) { "" }.trim())
+    }
+
+private fun contentVersionKey(specId: String): String = "bundled.$specId.contentVersion"
 
 private const val SETUP_STARTED_KEY = "setup.started"
 private const val SETUP_COMPLETED_KEY = "setup.completed"

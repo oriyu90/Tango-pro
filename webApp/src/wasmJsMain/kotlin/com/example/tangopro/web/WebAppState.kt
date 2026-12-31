@@ -183,6 +183,7 @@ class WebAppState(
         scope.launch {
             try {
                 repository.renameLegacyBundledGroups()
+                repository.syncBundledContentUpdates()
                 val info = repository.setupInfo()
                 hiddenGroupIds = info.hiddenGroupIds
                 setupHiddenIds = info.hiddenBundledIds

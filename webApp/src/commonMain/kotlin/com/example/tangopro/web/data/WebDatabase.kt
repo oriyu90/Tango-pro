@@ -119,6 +119,9 @@ interface WebWordDao {
     @Query("DELETE FROM words WHERE groupId = :groupId")
     suspend fun deleteWords(groupId: Long)
 
+    @Query("DELETE FROM words WHERE id = :wordId")
+    suspend fun deleteWord(wordId: Long)
+
     @Query("DELETE FROM study_groups WHERE id = :groupId")
     suspend fun deleteGroup(groupId: Long)
 

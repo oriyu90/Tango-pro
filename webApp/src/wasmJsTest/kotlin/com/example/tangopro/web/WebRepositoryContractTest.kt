@@ -368,4 +368,70 @@ class WebRepositoryContractTest {
         ownName.renameLegacyBundledGroups()
         assertEquals("自分用に改名", ownName.groupsDirect().single().name)
     }
+
+    @Test
+    fun bundledContentUpdateKeepsHistoryAndMovesTerms() = runTest {
+        // Existing user with Lv.1/Lv.2 imported from the previous
+        // contents (simulated with fake CSVs, then synced with
+        // storedVersionOverride = 1): a term staying in Lv.1 keeps
+        // its history with the new meaning, a term moving
+        // Lv.2 -> Lv.1 keeps its history in the new book, a removed
+        // term is gone, a new term starts unstudied, and a
+        // same-name user book is untouched. A second sync is a
+        // no-op because the content version is recorded.
+        val oldCsv: suspend (String) -> String = { file ->
+            when (file) {
+                "en_v3_lv1_junior_intro.csv" ->
+                    "stay,旧い意味,名詞,\nremoved,消える語,名詞,\n"
+                "en_v3_lv2_junior_beginner.csv" ->
+                    "moved,移る語,動詞,\n"
+                else -> "word,意味\n"
+            }
+        }
+        val repository = WebRepository.open(":memory:")
+        repository.completeSetup(
+            setOf("v3_en_lv1_junior_intro", "v3_en_lv2_junior_beginner"),
+            { _, _ -> }, oldCsv,
+        )
+        val groups = repository.groupsDirect()
+        val lv1 = groups.single { it.name == "Lv.1中学入門英単熟語" }
+        val lv2 = groups.single { it.name == "Lv.2中学初級英単熟語" }
+        val stay = repository.wordsDirect(lv1.id).single { it.term == "stay" }
+        repository.recordResult(stay.id, correct = true)
+        val moved = repository.wordsDirect(lv2.id).single()
+        repository.recordResult(moved.id, correct = false)
+        val customId = repository.importCsv("Lv.3中学中級英単熟語", "en", "mine,自作,名詞,\n")
+
+        val newCsv: suspend (String) -> String = { file ->
+            when (file) {
+                "en_v3_lv1_junior_intro.csv" ->
+                    "stay,新しい意味,名詞,\nmoved,移る語,動詞,\nbrand-new,新語,形容詞,\n"
+                "en_v3_lv2_junior_beginner.csv" ->
+                    "other,別の語,名詞,\n"
+                else -> "word,意味\n"
+            }
+        }
+        repository.syncBundledContentUpdates(newCsv, storedVersionOverride = 1)
+
+        val lv1Words = repository.wordsDirect(lv1.id)
+        assertEquals(setOf("stay", "moved", "brand-new"), lv1Words.map { it.term }.toSet())
+        val stayAfter = lv1Words.single { it.term == "stay" }
+        assertEquals(stay.id, stayAfter.id)
+        assertEquals("新しい意味", stayAfter.meaning)
+        assertEquals(1, stayAfter.studyCount)
+        val movedAfter = lv1Words.single { it.term == "moved" }
+        assertEquals(moved.id, movedAfter.id)
+        assertEquals(1, movedAfter.studyCount)
+        assertEquals(0, lv1Words.single { it.term == "brand-new" }.studyCount)
+        assertEquals(listOf("other"), repository.wordsDirect(lv2.id).map { it.term })
+        assertEquals(listOf("mine"), repository.wordsDirect(customId).map { it.term })
+
+        // Version recorded: syncing again with different contents
+        // changes nothing.
+        repository.syncBundledContentUpdates({ "zzz,zzz\n" })
+        assertEquals(
+            setOf("stay", "moved", "brand-new"),
+            repository.wordsDirect(lv1.id).map { it.term }.toSet(),
+        )
+    }
 }
