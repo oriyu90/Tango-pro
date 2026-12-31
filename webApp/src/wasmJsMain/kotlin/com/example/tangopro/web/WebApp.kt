@@ -1780,10 +1780,10 @@ private fun StudyScreen(state: WebAppState) {
             val answerContent = if (state.checked) {
                 resultReserve
             } else {
-                64.dp + chromeGap + PrimaryControlHeight
+                72.dp + chromeGap + PrimaryControlHeight
             }
             (bodyHeight - chromeGap - answerContent)
-                .coerceIn(cardMinHeight, cardMaxHeight)
+                .coerceIn(cardMinHeight, maxOf(cardMaxHeight, 460.dp))
         }
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Column(
@@ -2074,7 +2074,7 @@ private fun AnswerArea(
             OutlinedTextField(
                 typed,
                 setTyped,
-                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                Modifier.fillMaxWidth().heightIn(min = 72.dp)
                     .semantics { contentDescription = s.enterAnswer },
                 label = { Text(s.enterAnswer) },
                 singleLine = true,
@@ -2088,7 +2088,6 @@ private fun AnswerArea(
                 enabled = typed.isNotBlank(),
                 shape = MaterialTheme.shapes.medium,
             ) { Text(s.judge, fontWeight = FontWeight.Bold) }
-            Spacer(Modifier.height(gap))
         }
         if (state.checked) {
             Card(
