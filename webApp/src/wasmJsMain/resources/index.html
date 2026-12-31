@@ -69,6 +69,65 @@
     } catch { /* private browsing: fall back to the system scheme */ }
   </script>
   <script>
+    // Safari 27.2 WebGL compositing bug (WebKit 330307): Skia-over-WebGL2
+    // pages can paint correctly into the drawing buffer yet reach the
+    // screen as a white page. Forcing preserveDrawingBuffer and flushing
+    // after each animation frame is the documented workaround; either
+    // step alone is not enough. Gate it to Apple-vendor WebKit so other
+    // browsers keep the faster default path. Remove once supported
+    // Safari versions ship the fix.
+    try {
+      if (navigator.vendor === "Apple Computer, Inc.") {
+        const contexts = new Set();
+        const originalGetContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, attributes) {
+          if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") {
+            attributes = Object.assign({}, attributes, { preserveDrawingBuffer: true });
+            const context = originalGetContext.call(this, type, attributes);
+            if (context) contexts.add(context);
+            return context;
+          }
+          return originalGetContext.call(this, type, attributes);
+        };
+        const originalRequestAnimationFrame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = callback =>
+          originalRequestAnimationFrame(timestamp => {
+            callback(timestamp);
+            contexts.forEach(context => { try { context.flush(); } catch { /* context lost */ } });
+          });
+      }
+    } catch { /* never let the workaround break startup */ }
+    // If startup fails before the app removes the loading screen, say so
+    // instead of leaving a blank white page with no explanation.
+    window.__tangoShowStartupError = () => {
+      const loading = document.getElementById("loading");
+      if (!loading || loading.dataset.startupError) return;
+      loading.dataset.startupError = "1";
+      const messages = {
+        ja: ["起動に失敗しました", "再読み込みしても直らない場合は、最新のChrome / Edge、Safari 18.2以降、Firefoxの最新版で開いてください。学習データは端末内に残っています。", "再読み込み"],
+        en: ["Failed to start", "If reloading does not help, please open this page in the latest Chrome / Edge, Safari 18.2 or later, or the latest Firefox. Your study data stays on this device.", "Reload"],
+        zh: ["启动失败", "如果重新加载仍无法解决，请在最新版 Chrome / Edge、Safari 18.2 或更高版本、或最新版 Firefox 中打开。学习数据仍保存在此设备上。", "重新加载"],
+        fr: ["Échec du démarrage", "Si le rechargement ne suffit pas, ouvrez cette page dans la dernière version de Chrome / Edge, Safari 18.2 ou ultérieur, ou Firefox. Vos données d'étude restent sur cet appareil.", "Recharger"],
+        pt: ["Falha ao iniciar", "Se recarregar não ajudar, abra esta página no Chrome / Edge mais recente, Safari 18.2 ou posterior, ou Firefox mais recente. Os seus dados de estudo permanecem neste dispositivo.", "Recarregar"],
+      };
+      const msg = messages[document.documentElement.lang] || messages.ja;
+      const box = document.createElement("div");
+      box.className = "unsupported";
+      const title = document.createElement("strong");
+      title.textContent = msg[0];
+      const guide = document.createElement("div");
+      guide.textContent = msg[1];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = msg[2];
+      button.addEventListener("click", () => location.reload());
+      box.append(title, guide, button);
+      loading.replaceChildren(box);
+    };
+    window.addEventListener("error", () => window.__tangoShowStartupError());
+    window.addEventListener("unhandledrejection", () => window.__tangoShowStartupError());
+  </script>
+  <script>
     // Feature-detect instead of sniffing the browser name, so current
     // Safari / Firefox (which support WasmGC, OPFS and cross-origin
     // isolation) run the app, while older browsers get an explanation
@@ -156,7 +215,11 @@
     if (!window.__tangoUnsupported.length) {
       const script = document.createElement("script");
       script.src = "tango-pro-web.js";
+      script.addEventListener("error", () => window.__tangoShowStartupError());
       document.body.appendChild(script);
+      // Slow networks get a generous window; after that, explain instead
+      // of spinning forever. The app removes #loading when it starts.
+      setTimeout(() => window.__tangoShowStartupError(), 60000);
     }
   </script>
 </body>

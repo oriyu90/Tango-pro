@@ -16,6 +16,8 @@ Chrome / Edgeの現行安定版をTier 1とする。Kotlin/WasmGC、OPFS SyncAcc
 
 Safari / Firefoxは機能検出で判定する（ブラウザ名では弾かない）。WasmGC・OPFS・Web Worker・SharedArrayBuffer（COOP/COEPによるクロスオリジン分離）が揃えば起動する。目安としてSafari 18.2以降（WasmGC対応）とFirefox最新版が該当する。不足する場合は起動画面で不足機能を明示し、読み込み中のまま止まらない。既知の差異:
 
+- Safari 27.2（iOS 27.2の全ブラウザ含む）には、JSのrest/spread末尾呼び出しでWasm exportへ渡すfloat引数が壊れるWebKitバグ（329421 / 333250、Compose CMP-10986）があり、skikoのexportラッパーが全てその形のため画面が白くなる。`webApp/webpack.config.d/skiko-safari-tail-call.js`が最終bundleのラッパーをtry/catch形（末尾呼び出しにならない）へ書き換え、`scripts/verify_web_distribution.sh`が残存を検出したら公開を止める。あわせてWebGL描画が画面へ届かず白くなるWebKit 330307の回避として、Apple製WebKitでのみ`preserveDrawingBuffer: true`強制＋animation frame後の`gl.flush()`を`index.html`で行う。どちらも対応Safariに修正が入ったら削除する。起動失敗・60秒タイムアウト時は白画面のままにせず、起動画面に理由と再読み込みボタンを出す。
+
 - Safariはホーム画面に追加していないサイトのストレージを一定期間で削除する場合がある（ITP）。学習記録ZIPの書き出しを案内する。
 - iOS Safariの読み上げ・効果音はユーザー操作起点でないと再生されない場合がある。効果音はAudioContextを共有し、suspended時はresumeする。
 - 読み上げ（Web Speech API）はブラウザ／OSの音声に依存する。ChromeのGoogleネットワーク音声はChromeブランド版のみで、Thorium等のChromiumフォークには含まれない。Linuxではspeech-dispatcher（espeak-ng等）と `--enable-speech-dispatcher` が無いと音声が1つも無い場合がある。音声が無い・再生が始まらない場合は、無言で失敗せずアプリ内に通知する（対象言語のvoiceが無い場合、onendのみでonstartが無い場合、speaking=trueのまま始まらない場合を含む）。設定画面の「読み上げ診断」でブラウザが公開する音声数・言語別voiceを確認でき、「読み上げテスト」で英語のテスト再生ができる。効果音（AudioContext）が鳴っても読み上げ音声があるとは限らない。

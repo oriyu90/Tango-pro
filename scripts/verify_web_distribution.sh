@@ -64,6 +64,21 @@ if "?vfs=opfs" not in worker or "?vfs=opfs-wl" not in worker or "ignoreSearch: t
     raise SystemExit("Service Worker must precache and resolve both SQLite OPFS worker URL variants")
 if not list(root.glob("*.wasm")):
     raise SystemExit("No Wasm binaries were produced")
+# Safari 27.2 (WebKit 329421/333250) corrupts float arguments through
+# skiko's rest/spread tail-call export wrappers, leaving a white page.
+# webApp/webpack.config.d/skiko-safari-tail-call.js rewrites them into
+# try/catch form; refuse to publish a bundle where any wrapper survived.
+tail_call_wrapper = re.compile(
+    r"\(\.\.\.([A-Za-z_$][\w$]*)\)\s*=>\s*\([A-Za-z_$][\w$]*\s*=\s*[^()]+\)\(\.\.\.\1\)"
+)
+for relative in assets:
+    if relative.endswith(".js"):
+        text = (root / relative).read_text(encoding="utf-8", errors="replace")
+        if tail_call_wrapper.search(text):
+            raise SystemExit(
+                f"Skiko tail-call wrapper survived in {relative}; "
+                "the Safari 27.2 workaround did not apply"
+            )
 if not (root / "composeResources/com.example.tangopro.web.generated.resources/font/tango_pro_unicode.ttf").is_file():
     raise SystemExit("The multilingual Unicode font resource is missing")
 if not (root / "THIRD_PARTY_LICENSES.txt").is_file():
