@@ -346,8 +346,7 @@ private fun TangoTheme(
         labelMedium = style(12, 16, FontWeight.SemiBold),
         labelSmall = style(11, 16, FontWeight.Medium),
     )
-        MaterialTheme(colorScheme = colors, typography = typography, shapes = TangoShapes, content = content)
-    }
+    MaterialTheme(colorScheme = colors, typography = typography, shapes = TangoShapes, content = content)
 }
 
 @Composable
