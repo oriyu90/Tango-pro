@@ -1995,7 +1995,9 @@ private fun QuestionCard(
             val questionFont = when {
                 text.length > 48 -> 20
                 text.length > 28 -> 24
-                minimal -> 24
+                // On short windows the card height is fixed, so the
+                // text scale must not push the question out of it.
+                minimal -> (24f / state.textScale.coerceAtLeast(1f)).toInt()
                 compact -> 26
                 else -> 32
             }
