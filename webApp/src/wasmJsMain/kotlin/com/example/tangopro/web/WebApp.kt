@@ -1724,16 +1724,16 @@ private fun StudyScreen(state: WebAppState) {
             else -> 80.dp
         }
         val answerGap = if (compactHeight) 4.dp else chromeGap
-        val answerGapTotal = answerGap * (choiceRows + if (state.checked) 0 else 1)
+        val answerGapTotal = answerGap * (choiceRows - 1 + if (state.checked) 1 else 0)
         val cardMinHeight = if (compactHeight) 72.dp else 96.dp
         val cardMaxHeight = when {
-            maxHeight > 900.dp -> 380.dp
+            maxHeight > 900.dp -> 440.dp
             state.checked -> 300.dp
             else -> 360.dp
         }
         val choiceCap = when {
             wide -> 160.dp
-            maxHeight > 900.dp -> 150.dp
+            maxHeight > 900.dp -> 180.dp
             twoColumns -> 120.dp
             else -> 104.dp
         }
@@ -2035,7 +2035,8 @@ private fun AnswerArea(
     Column(modifier, Arrangement.SpaceBetween) {
         if (question.isMultipleChoice) {
             if (twoColumns) {
-                question.choices.chunked(2).forEach { choices ->
+                val rows = question.choices.chunked(2)
+                rows.forEachIndexed { rowIndex, choices ->
                     Row(
                         Modifier.fillMaxWidth().height(choiceHeight),
                         Arrangement.spacedBy(gap),
@@ -2050,17 +2051,21 @@ private fun AnswerArea(
                         }
                         if (choices.size == 1) Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(gap))
+                    if (rowIndex < rows.lastIndex || state.checked) {
+                        Spacer(Modifier.height(gap))
+                    }
                 }
             } else {
-                question.choices.forEach { choice ->
+                question.choices.forEachIndexed { choiceIndex, choice ->
                     AnswerChoice(
                         state,
                         choice,
                         question.correctAnswer,
                         modifier = Modifier.fillMaxWidth().height(choiceHeight),
                     )
-                    Spacer(Modifier.height(gap))
+                    if (choiceIndex < question.choices.lastIndex || state.checked) {
+                        Spacer(Modifier.height(gap))
+                    }
                 }
             }
         } else if (!state.checked) {
