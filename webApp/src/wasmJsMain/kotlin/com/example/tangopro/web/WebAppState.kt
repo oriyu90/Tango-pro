@@ -424,6 +424,18 @@ class WebAppState(
     fun setTtsVolume(value: Double) { ttsVolume = value.coerceIn(0.0, 1.0); setSetting("ttsVolume", ttsVolume.toString()) }
     fun setSoundVolume(value: Double) { soundVolume = value.coerceIn(0.0, 1.0); setSetting("soundVolume", soundVolume.toString()) }
 
+    // Sound effects (SFX Kit, CC0). Volume 0 in settings is silent;
+    // playback only ever starts from a user action or the answer
+    // timer the user enabled, never on page load.
+    fun playEffect(kind: String) {
+        if (soundVolume > 0.0) playSoundEffect(kind, soundVolume)
+    }
+
+    fun playTimerTick() = playEffect("tick")
+
+    // Settings slider preview so the volume can be judged by ear.
+    fun previewSound() = playEffect("correct")
+
     fun importCsv() {
         pickTextFile(".csv,text/csv,text/plain") { filename, text ->
             pendingCsvImport = PendingCsvImport(filename.substringBeforeLast('.').ifBlank { strings.newWordbookDefault }, text)
@@ -560,6 +572,8 @@ class WebAppState(
         checked = false
         correct = false
         screen = WebScreen.STUDY
+        preloadSoundEffects()
+        playEffect("tap")
         speakCurrent()
     }
 
@@ -570,7 +584,7 @@ class WebAppState(
         correct = AnswerNormalizer.matches(value, question.correctAnswer)
         checked = true
         if (correct) score += 1
-        playTone(correct, soundVolume)
+        playEffect(if (correct) "correct" else "wrong")
         scope.launch {
             try { repository.recordResult(question.word.id, correct) }
             catch (error: Throwable) { notice = strings.resultSaveFailed(localizedErrorText(uiLanguage, error)) }
@@ -585,7 +599,7 @@ class WebAppState(
         answer = strings.timeUp
         correct = false
         checked = true
-        playTone(false, soundVolume)
+        playEffect("timeout")
         scope.launch {
             try { repository.recordResult(question.word.id, false) }
             catch (error: Throwable) { notice = strings.resultSaveFailed(localizedErrorText(uiLanguage, error)) }
@@ -596,8 +610,10 @@ class WebAppState(
         if (!checked) return
         if (currentIndex + 1 >= questions.size) {
             screen = WebScreen.SUMMARY
+            playEffect("complete")
             return
         }
+        playEffect("tap")
         currentIndex += 1
         checked = false
         answer = ""
@@ -862,3 +878,17 @@ private const val MISTAKES_TERM_MEANING_PAUSE_MS = 350L
 private const val MISTAKES_WORD_PAUSE_MS = 700L
 
 private fun safeFilename(value: String): String = value.replace(Regex("[\\/:*?\"<>|]"), "_").take(100)
+
+// Seconds at or below which the answer timer turns urgent (red,
+// thicker bar, tick each second): the last fifth of the limit,
+// clamped so short limits still warn and long ones do not warn
+// for a long stretch.
+fun timerUrgentThresholdSeconds(limitSeconds: Int): Double =
+    (limitSeconds * 0.2).coerceIn(3.0, 5.0)
+
+// Remaining time in tenths of a second, rounded up so the display
+// never reads 0.0 before the limit actually expires.
+fun formatRemainingTenths(remainingMs: Double): String {
+    val tenths = kotlin.math.ceil(remainingMs.coerceAtLeast(0.0) / 100.0).toInt()
+    return "${tenths / 10}.${tenths % 10}"
+}

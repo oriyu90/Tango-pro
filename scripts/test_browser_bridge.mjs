@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const bridgeSource = fs.readFileSync(new URL("../webApp/src/wasmJsMain/resources/browser-bridge.js", import.meta.url), "utf8");
 
-const createBridge = initialVoices => {
+const createBridge = (initialVoices, extras = {}) => {
   let voices = initialVoices;
   const spoken = [];
   const listeners = new Map();
@@ -33,7 +33,7 @@ const createBridge = initialVoices => {
       this.pitch = 1;
     }
   }
-  const window = { speechSynthesis };
+  const window = { speechSynthesis, ...extras.window };
   const context = vm.createContext({
     window,
     SpeechSynthesisUtterance,
@@ -55,6 +55,7 @@ const createBridge = initialVoices => {
     Response,
     DecompressionStream,
     console,
+    ...extras.globals,
   });
   vm.runInContext(bridgeSource, context, { filename: "browser-bridge.js" });
   return {
@@ -286,6 +287,49 @@ const portuguesePT = { name: "Portuguese Portugal", lang: "pt-PT", default: true
   const outcomes = [];
   test.bridge.promptInstall(outcome => outcomes.push(outcome));
   assert.deepEqual(outcomes, ["unavailable"]);
+}
+
+{
+  // Sound effects: bundled SFX Kit files are fetched once, decoded,
+  // and started at each file's sync.at offset with the slider volume
+  // mapped so 50% is unity gain. Volume 0 and unknown kinds are silent.
+  const started = [];
+  const fetched = [];
+  class FakeAudioContext {
+    constructor() { this.state = "running"; this.currentTime = 0; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    decodeAudioData(buffer) { return Promise.resolve({ duration: 1.102, byteLength: buffer.byteLength }); }
+    createBufferSource() {
+      const source = {
+        buffer: null,
+        connect(node) { return node; },
+        disconnect() {},
+        start(when, offset) { started.push({ when, offset, gain: this._gain }); },
+      };
+      return source;
+    }
+    createGain() {
+      const gain = { gain: { setValueAtTime(value) { gain.value = value; } }, connect(node) { return node; }, disconnect() {} };
+      return gain;
+    }
+  }
+  const test = createBridge([english], {
+    window: { AudioContext: FakeAudioContext },
+    globals: {
+      fetch: url => {
+        fetched.push(url);
+        return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+      },
+    },
+  });
+  test.bridge.playSoundEffect("timeout", 0.5);
+  test.bridge.playSoundEffect("correct", 0);
+  test.bridge.playSoundEffect("nope", 0.5);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(started.length, 1, "only the audible known effect plays");
+  assert.equal(started[0].offset, 0.139, "playback starts at sync.at so the sync point lands on the event");
+  assert.ok(fetched.some(url => url.endsWith("sounds/timeout.wav")), "bundled sound file is fetched");
+  assert.equal(fetched.length, 6, "all six bundled sounds preload together");
 }
 
 console.log("Browser bridge tests: PASS");

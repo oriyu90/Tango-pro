@@ -111,6 +111,16 @@ external fun speechInfo(): String
 external fun playTone(correct: Boolean, volume: Double)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+// kind: correct | wrong | timeout | tick | complete | tap
+// (SFX Kit sounds bundled under sounds/, CC0; see sounds/README.md)
+@JsFun("(kind, volume) => window.tangoProBridge.playSoundEffect(kind, volume)")
+external fun playSoundEffect(kind: String, volume: Double)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => window.tangoProBridge.preloadSoundEffects()")
+external fun preloadSoundEffects()
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(key) => window.tangoProBridge.getSetting(key)")
 external fun getSetting(key: String): String?
 

@@ -18,6 +18,7 @@ This software is provided “AS IS”, without warranty of any kind, express or 
 - Compose Multiplatform、Kotlin Standard Library、Coroutines、Serialization — Apache License 2.0、JetBrains s.r.o.およびKotlin Project contributors
 - Room 3、AndroidX SQLite WebおよびSQLite Web Worker参照実装 — Apache License 2.0、The Android Open Source Project
 - SQLite Wasm (`@sqlite.org/sqlite-wasm`) — SQLite Public Domain dedication
+- SFX Kit by Wyzowl（Web版の効果音6点） — CC0 1.0 Universal。詳細は `webApp/src/wasmJsMain/resources/sounds/README.md`
 - Noto Sans SC — SIL Open Font License 1.1、Adobe / Noto contributors。ライセンス全文は `webApp/src/commonMain/composeResources/font/OFL.txt`
 
 `sqliteWasmWorker/worker/worker.js` はAndroidXのWeb Worker test implementationを基に、OPFS検査、エラー処理、テスト用in-memory接続を加えています。ファイル先頭のApache License 2.0表示を参照してください。

@@ -1195,7 +1195,12 @@ private fun SettingsDialog(state: WebAppState, dismiss: () -> Unit) {
                     OutlinedButton(onClick = { state.refreshSpeechInfo() }, colors = neutralOutlinedButtonColors()) { Text(s.speechRefresh) }
                 }
                 Text(s.soundVolume((state.soundVolume * 100).toInt()), fontSize = 14.sp)
-                Slider(state.soundVolume.toFloat(), { state.setSoundVolume(it.toDouble()) }, Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) })
+                Slider(
+                    state.soundVolume.toFloat(),
+                    { state.setSoundVolume(it.toDouble()) },
+                    Modifier.semantics { contentDescription = s.soundVolume((state.soundVolume * 100).toInt()) },
+                    onValueChangeFinished = { state.previewSound() },
+                )
                 Text(s.bundledWordbooks, fontSize = 14.sp)
                 OutlinedButton(
                     onClick = {
@@ -1638,24 +1643,35 @@ private fun StudyScreen(state: WebAppState) {
     val s = state.strings
     val question = state.questions.getOrNull(state.currentIndex) ?: return
     var typed by remember(state.currentIndex) { mutableStateOf("") }
-    // Per-question countdown. Resets each question, stops once checked,
-    // and records an incorrect result when it reaches zero.
-    var remaining by remember(state.currentIndex, state.timeLimitSeconds) {
-        mutableStateOf(state.timeLimitSeconds)
+    // Per-question countdown in milliseconds so the bar and the
+    // tenths display move continuously instead of jumping each
+    // second. Resets each question and freezes at the moment of
+    // answering, so the remaining time stays visible after checking
+    // (it does not empty or disappear). Reaching zero records an
+    // incorrect result.
+    var remainingMs by remember(state.currentIndex, state.timeLimitSeconds) {
+        mutableStateOf(state.timeLimitSeconds * 1000.0)
     }
     LaunchedEffect(state.currentIndex, state.checked, state.timeLimitSeconds) {
         if (state.timeLimitSeconds > 0 && !state.checked) {
             // Wall-clock deadline so background-tab timer throttling does
             // not extend the limit; remaining is derived, not decremented.
             val deadline = epochMillis() + state.timeLimitSeconds * 1000.0
-            remaining = state.timeLimitSeconds
+            remainingMs = state.timeLimitSeconds * 1000.0
+            var lastTickSecond = Int.MAX_VALUE
             while (!state.checked) {
                 val leftMs = deadline - epochMillis()
-                remaining = kotlin.math.ceil(leftMs / 1000.0).toInt().coerceAtLeast(0)
+                remainingMs = leftMs.coerceAtLeast(0.0)
+                // Audible countdown for the final seconds only.
+                val wholeSeconds = kotlin.math.ceil(leftMs / 1000.0).toInt()
+                if (wholeSeconds in 1..3 && wholeSeconds < lastTickSecond) {
+                    lastTickSecond = wholeSeconds
+                    state.playTimerTick()
+                }
                 if (leftMs <= 0) break
-                delay(minOf(250.0, leftMs).toLong().coerceAtLeast(1))
+                delay(minOf(50.0, leftMs).toLong().coerceAtLeast(1))
             }
-            if (!state.checked && remaining <= 0) state.timeoutAnswer()
+            if (!state.checked && remainingMs <= 0.0) state.timeoutAnswer()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1687,30 +1703,51 @@ private fun StudyScreen(state: WebAppState) {
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 if (state.timeLimitSeconds > 0) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    // Urgent in the final stretch; the frozen value after
+                    // answering keeps the urgent styling if the answer
+                    // landed there (or time ran out), so how close it
+                    // was stays readable next to the result. Urgency is
+                    // not color alone: the bar thickens, the text grows
+                    // on a warning-tinted pill, and ticks sound.
+                    val urgent = remainingMs <= timerUrgentThresholdSeconds(state.timeLimitSeconds) * 1000.0
+                    val timerColor = if (urgent) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val timerText = when {
+                        state.checked && state.answer == s.timeUp -> s.timeUp
+                        remainingMs <= 10_000.0 -> s.remainingSecondsTenths(formatRemainingTenths(remainingMs))
+                        else -> s.remainingSeconds(kotlin.math.ceil(remainingMs / 1000.0).toInt())
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().semantics { contentDescription = timerText },
+                        Arrangement.SpaceBetween,
+                        Alignment.CenterVertically,
+                    ) {
                         LinearProgressIndicator(
                             progress = {
-                                if (state.checked) 0f
-                                else remaining.toFloat() / state.timeLimitSeconds.coerceAtLeast(1)
+                                (remainingMs / (state.timeLimitSeconds.coerceAtLeast(1) * 1000.0))
+                                    .toFloat().coerceIn(0f, 1f)
                             },
-                            modifier = Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)),
-                            color = if (remaining <= 3 && !state.checked) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            modifier = Modifier.weight(1f)
+                                .height(if (urgent) 8.dp else 4.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = timerColor,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            if (state.checked && state.answer == s.timeUp) s.timeUp
-                            else s.remainingSeconds(remaining.coerceAtLeast(0)),
-                            fontSize = 13.sp,
+                            timerText,
+                            fontSize = if (urgent) 16.sp else 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (remaining <= 3 && !state.checked) {
-                                MaterialTheme.colorScheme.error
+                            color = timerColor,
+                            modifier = if (urgent) {
+                                Modifier.clip(RoundedCornerShape(999.dp))
+                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                Modifier
                             },
                         )
                     }

@@ -374,6 +374,44 @@
     : readFileBuffer(file).then(buffer => new TextDecoder("utf-8").decode(buffer));
 
   let sharedAudioContext = null;
+  const SOUND_EFFECTS = {
+    correct: { file: "sounds/correct.wav", syncAt: 0 },
+    wrong: { file: "sounds/wrong.wav", syncAt: 0 },
+    timeout: { file: "sounds/timeout.wav", syncAt: 0.139 },
+    tick: { file: "sounds/tick.wav", syncAt: 0.008 },
+    complete: { file: "sounds/complete.wav", syncAt: 0 },
+    tap: { file: "sounds/tap.wav", syncAt: 0.009 },
+  };
+  let soundBuffersPromise = null;
+  const ensureAudioContext = () => {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return null;
+    if (!sharedAudioContext || sharedAudioContext.state === "closed") {
+      sharedAudioContext = new AudioContext();
+    }
+    return sharedAudioContext;
+  };
+  const ensureSoundBuffers = () => {
+    if (soundBuffersPromise) return soundBuffersPromise;
+    const context = ensureAudioContext();
+    if (!context) return Promise.resolve({});
+    soundBuffersPromise = (async () => {
+      const buffers = {};
+      await Promise.all(Object.entries(SOUND_EFFECTS).map(async ([kind, spec]) => {
+        try {
+          const response = await fetch(`${base}${spec.file}`);
+          if (!response.ok) return;
+          buffers[kind] = await context.decodeAudioData(await response.arrayBuffer());
+        } catch { /* missing/undecodable: fallbackTone covers it */ }
+      }));
+      return buffers;
+    })();
+    return soundBuffersPromise;
+  };
+  const fallbackTone = (kind, volume) => {
+    if (kind === "correct" || kind === "complete") window.tangoProBridge.playTone(true, volume);
+    else if (kind === "wrong" || kind === "timeout") window.tangoProBridge.playTone(false, volume);
+  };
 
   window.tangoProBridge = {
     acquireDatabaseLock(callback) {
@@ -640,6 +678,37 @@
       const languages = [...new Set(voices.map(voice => voice.lang).filter(Boolean))].sort();
       if (languages.length) lines.push(`langs: ${languages.slice(0, 24).join(", ")}${languages.length > 24 ? ", …" : ""}`);
       return lines.join("\n");
+    },
+    // SFX Kit (wyzowl/sfx-kit v1.0.0, CC0-1.0) sounds bundled under
+    // sounds/. Only the six used here are shipped; see
+    // webApp/src/wasmJsMain/resources/sounds/README.md for the ids,
+    // use_for/avoid_for rationale, and levels. syncAt is each file's
+    // sync.at: playback starts at that offset so the sync point lands
+    // on the on-screen event instead of trailing it.
+    preloadSoundEffects() {
+      ensureSoundBuffers();
+    },
+    playSoundEffect(kind, volume) {
+      const spec = SOUND_EFFECTS[kind];
+      if (!spec || !(volume > 0)) return;
+      const context = ensureAudioContext();
+      if (!context) return;
+      if (context.state === "suspended") context.resume().catch(() => {});
+      ensureSoundBuffers().then(buffers => {
+        const buffer = buffers[kind];
+        if (!buffer) { fallbackTone(kind, volume); return; }
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = buffer;
+        // The kit is loudness-unified as shipped, so the slider's 50%
+        // default maps to unity gain and 100% to +6 dB (every bundled
+        // file still peaks below 0 dBFS there). Relative levels
+        // between sounds are the kit's, not re-normalized here.
+        gain.gain.setValueAtTime(Math.min(volume, 1) * 2, context.currentTime);
+        source.connect(gain).connect(context.destination);
+        source.start(0, Math.min(spec.syncAt, Math.max(0, buffer.duration - 0.001)));
+        source.onended = () => { source.disconnect(); gain.disconnect(); };
+      }).catch(() => fallbackTone(kind, volume));
     },
     playTone(correct, volume) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
