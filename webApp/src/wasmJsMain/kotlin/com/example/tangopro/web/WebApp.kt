@@ -1720,12 +1720,12 @@ private fun StudyScreen(state: WebAppState) {
         val choiceRows = if (wide || twoColumns) 2 else question.choices.size.coerceAtLeast(1)
         val resultReserve = when {
             !state.checked -> 0.dp
-            compactHeight -> 64.dp
+            compactHeight -> 72.dp
             else -> 80.dp
         }
-        val answerGap = if (compactHeight) 4.dp else chromeGap
+        val answerGap = if (compactHeight) 3.dp else chromeGap
         val answerGapTotal = answerGap * (choiceRows - 1 + if (state.checked) 1 else 0)
-        val cardMinHeight = if (compactHeight) 72.dp else 96.dp
+        val cardMinHeight = if (compactHeight) 64.dp else 96.dp
         val cardMaxHeight = when {
             maxHeight > 900.dp -> 440.dp
             state.checked -> 300.dp
@@ -1749,11 +1749,11 @@ private fun StudyScreen(state: WebAppState) {
         // where 48dp choices plus card and result cannot fit) fall
         // back to scrolling the body; the next button stays pinned.
         val scrollFallback = !wide && question.isMultipleChoice &&
-            extraHeight < -(cardMinHeight - 64.dp)
+            extraHeight < -(cardMinHeight - 56.dp)
         val cardHeight: androidx.compose.ui.unit.Dp
         val choiceHeight: androidx.compose.ui.unit.Dp
         if (extraHeight.value < 0f) {
-            cardHeight = (cardMinHeight + extraHeight).coerceAtLeast(64.dp)
+            cardHeight = (cardMinHeight + extraHeight).coerceAtLeast(56.dp)
             choiceHeight = ControlHeight
         } else {
             var remaining = extraHeight.value
