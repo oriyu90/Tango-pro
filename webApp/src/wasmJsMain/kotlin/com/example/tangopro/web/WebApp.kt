@@ -1678,19 +1678,37 @@ private fun StudyScreen(state: WebAppState) {
         val phone = maxWidth < 600.dp
         val wide = maxWidth >= 900.dp && maxWidth > maxHeight
         val edgePadding = if (phone) PageGutterCompact else PageGutter
+        // Fixed chrome heights so the scroll area can be given an exact
+        // minimum height: leftover space is then distributed evenly
+        // instead of pooling as a dead gap above the pinned button,
+        // and the compact sizes below keep the whole answer screen
+        // (question, choices, result, next) on one screen without
+        // scrolling at phone and PC sizes. Scrolling remains only as
+        // a fallback for very short windows or very long text.
+        val verticalPadding = if (phone) 8.dp else 12.dp
+        val chromeGap = 8.dp
+        val headerHeight = 44.dp
+        val progressHeight = 4.dp
+        val timerHeight = if (state.timeLimitSeconds > 0) 22.dp else 0.dp
+        val nextHeight = if (state.checked && !wide) 48.dp else 0.dp
+        val chromeHeight = verticalPadding * 2 + headerHeight + progressHeight +
+            timerHeight + nextHeight +
+            chromeGap * (if (state.timeLimitSeconds > 0) 3 else 2) +
+            if (nextHeight > 0.dp) chromeGap else 0.dp
+        val bodyMinHeight = (maxHeight - chromeHeight).coerceAtLeast(0.dp)
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = if (wide) StudyWideMaxWidth else StudyMaxWidth)
                     .fillMaxWidth().fillMaxHeight()
-                    .padding(horizontal = edgePadding, vertical = 16.dp),
-                Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = edgePadding, vertical = verticalPadding),
+                Arrangement.spacedBy(chromeGap),
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("${state.currentIndex + 1} / ${state.questions.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(s.scoreLabel(state.score), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary)
                     TextButton(
                         onClick = state::stopStudy,
-                        modifier = Modifier.heightIn(min = ControlHeight),
+                        modifier = Modifier.heightIn(min = headerHeight),
                         colors = neutralTextButtonColors(),
                     ) {
                         Text(s.stop, color = MaterialTheme.colorScheme.error)
@@ -1698,7 +1716,7 @@ private fun StudyScreen(state: WebAppState) {
                 }
                 LinearProgressIndicator(
                     progress = { (state.currentIndex + 1f) / state.questions.size },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    modifier = Modifier.fillMaxWidth().height(progressHeight).clip(RoundedCornerShape(2.dp)),
                     color = MaterialTheme.colorScheme.secondary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
@@ -1721,7 +1739,10 @@ private fun StudyScreen(state: WebAppState) {
                         else -> s.remainingSeconds(kotlin.math.ceil(remainingMs / 1000.0).toInt())
                     }
                     Row(
-                        Modifier.fillMaxWidth().semantics { contentDescription = timerText },
+                        // Fixed height: the urgent pill must not grow the
+                        // row and push the answer screen into scrolling.
+                        Modifier.fillMaxWidth().height(timerHeight)
+                            .semantics { contentDescription = timerText },
                         Arrangement.SpaceBetween,
                         Alignment.CenterVertically,
                     ) {
@@ -1739,13 +1760,13 @@ private fun StudyScreen(state: WebAppState) {
                         Spacer(Modifier.width(10.dp))
                         Text(
                             timerText,
-                            fontSize = if (urgent) 16.sp else 13.sp,
+                            fontSize = if (urgent) 15.sp else 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = timerColor,
                             modifier = if (urgent) {
                                 Modifier.clip(RoundedCornerShape(999.dp))
                                     .background(MaterialTheme.colorScheme.errorContainer)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .padding(horizontal = 8.dp, vertical = 1.dp)
                             } else {
                                 Modifier
                             },
@@ -1762,33 +1783,53 @@ private fun StudyScreen(state: WebAppState) {
                         )
                         Column(
                             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            AnswerArea(state, typed, { typed = it }, twoColumns = true)
-                            if (state.checked) NextQuestionButton(state)
+                            // Minimum height fills the column so the
+                            // next button sits at the bottom with any
+                            // leftover space spread evenly, not pooled.
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = bodyMinHeight),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                AnswerArea(state, typed, { typed = it }, twoColumns = true)
+                                if (state.checked) {
+                                    Spacer(Modifier.height(8.dp))
+                                    NextQuestionButton(state)
+                                }
+                            }
                         }
                     }
                 } else {
                     // The question card sizes to its content (heightIn minimum,
                     // never a fixed fraction of the window), so long words wrap
-                    // instead of being squashed or clipped. The whole area
-                    // scrolls; only the "next" button stays pinned.
+                    // instead of being squashed or clipped. The inner column
+                    // is at least as tall as the visible area, so leftover
+                    // space spreads evenly between the card and the choices
+                    // instead of pooling as a gap above the pinned "next"
+                    // button; scrolling is only a fallback when the content
+                    // genuinely exceeds one screen.
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = if (!phone && state.evenStudyLayout) {
-                            Arrangement.SpaceEvenly
-                        } else {
-                            Arrangement.spacedBy(10.dp)
-                        },
                     ) {
-                        QuestionCard(
-                            state,
-                            question.questionText,
-                            question.word.tag,
-                            compact = state.checked,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        AnswerArea(state, typed, { typed = it }, twoColumns = !phone)
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(min = bodyMinHeight),
+                            verticalArrangement = if (!phone && state.evenStudyLayout) {
+                                Arrangement.SpaceEvenly
+                            } else {
+                                Arrangement.SpaceBetween
+                            },
+                        ) {
+                            QuestionCard(
+                                state,
+                                question.questionText,
+                                question.word.tag,
+                                compact = state.checked,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            AnswerArea(state, typed, { typed = it }, twoColumns = !phone)
+                        }
                     }
                     if (state.checked) NextQuestionButton(state)
                 }
@@ -1808,8 +1849,8 @@ private fun QuestionCard(
     val s = state.strings
     OutlinedCard(modifier.clickable { state.speakCurrent() }) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (compact) 104.dp else 168.dp)
-                .padding(horizontal = 20.dp, vertical = if (compact) 14.dp else 24.dp),
+            Modifier.fillMaxWidth().heightIn(min = if (compact) 80.dp else 132.dp)
+                .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 16.dp),
             Arrangement.Center,
             Alignment.CenterHorizontally,
         ) {
@@ -1823,16 +1864,16 @@ private fun QuestionCard(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
             }
             Text(
                 text,
-                fontSize = ((if (compact) 28 else 34) * state.textScale).sp,
-                lineHeight = ((if (compact) 36 else 44) * state.textScale).sp,
+                fontSize = ((if (compact) 26 else 32) * state.textScale).sp,
+                lineHeight = ((if (compact) 33 else 41) * state.textScale).sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Text(s.tapToSpeak, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -1898,26 +1939,26 @@ private fun AnswerArea(
                 ),
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    Arrangement.spacedBy(3.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    Arrangement.spacedBy(2.dp),
                     Alignment.CenterHorizontally,
                 ) {
                     Text(
                         if (state.correct) s.correctMark else s.incorrectMark,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (state.correct) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                     )
                     Text(
                         s.yourAnswer(state.answer),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         s.correctAnswer(question.correctAnswer),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
@@ -1942,7 +1983,7 @@ private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: Stri
     val shape = MaterialTheme.shapes.medium
     Box(
         modifier
-            .heightIn(min = PrimaryControlHeight)
+            .heightIn(min = ControlHeight)
             .clip(shape)
             .background(containerColor)
             .border(
@@ -1955,7 +1996,7 @@ private fun AnswerChoice(state: WebAppState, choice: String, correctAnswer: Stri
                 shape,
             )
             .clickable(enabled = !state.checked) { state.submitAnswer(choice) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -1974,7 +2015,7 @@ private fun NextQuestionButton(state: WebAppState) {
     val s = state.strings
     Button(
         state::nextQuestion,
-        Modifier.fillMaxWidth().heightIn(min = PrimaryControlHeight),
+        Modifier.fillMaxWidth().heightIn(min = ControlHeight),
         shape = MaterialTheme.shapes.medium,
     ) {
         Text(s.next, fontWeight = FontWeight.Bold, fontSize = 15.sp)
