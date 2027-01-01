@@ -652,8 +652,9 @@ class WebAppState(
         } else {
             question.questionText to "ja-JP"
         }
-        if (language != null && text.isNotBlank()) {
-            speak(text, language, ttsVolume) { status -> reportSpeechStatus(language, status) }
+        val speechText = speechText(text)
+        if (language != null && speechText.isNotBlank()) {
+            speak(speechText, language, ttsVolume) { status -> reportSpeechStatus(language, status) }
         }
     }
 
@@ -797,13 +798,13 @@ class WebAppState(
 
     private suspend fun speakMistakeWord(word: WordRecord, termLanguage: String?, volume: Double): String? {
         awaitPlaylistResumed()
-        if (termLanguage != null && word.term.isNotBlank()) {
+        if (termLanguage != null && speechText(word.term).isNotBlank()) {
             val status = speakAndWaitSuspend(word.term, termLanguage, volume)
             if (status.isNotEmpty()) return status
             pauseAwareDelay(MISTAKES_TERM_MEANING_PAUSE_MS)
         }
         awaitPlaylistResumed()
-        if (word.meaning.isNotBlank()) {
+        if (speechText(word.meaning).isNotBlank()) {
             val status = speakAndWaitSuspend(word.meaning, "ja-JP", volume)
             if (status.isNotEmpty()) return status
         }
@@ -812,7 +813,7 @@ class WebAppState(
 
     private suspend fun speakAndWaitSuspend(text: String, language: String, volume: Double): String =
         suspendCancellableCoroutine { continuation ->
-            speakAndWait(text, language, volume) { status ->
+            speakAndWait(speechText(text), language, volume) { status ->
                 if (continuation.isActive) continuation.resume(status)
             }
             continuation.invokeOnCancellation { stopSpeech() }
@@ -893,3 +894,15 @@ fun formatRemainingTenths(remainingMs: Double): String {
     val tenths = kotlin.math.ceil(remainingMs.coerceAtLeast(0.0) / 100.0).toInt()
     return "${tenths / 10}.${tenths % 10}"
 }
+
+// Wordbooks write the blank in a phrase pattern with a tilde
+// (e.g. "too ～ for", "～について聞く"). That mark is for the eye
+// only: passed to speech synthesis it is read aloud as "tilde".
+// Replace every tilde-like character with a space for speech, then
+// tidy the spacing. The displayed term/meaning is unchanged.
+fun speechText(text: String): String =
+    text.replace(Regex("[~〜～∼∽⁓]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .replace(Regex(" ([,.!?;:、。！？；：）)」』】])"), "$1")
+        .replace(Regex("([（「『【]) "), "$1")
+        .trim()
